@@ -33,8 +33,9 @@ PermitRootLogin no
 MaxAuthTries 4
 SSHCONF
 
+install -d -m 755 -o root -g root /run/sshd
 sshd -t
-systemctl reload ssh
+systemctl reload ssh || systemctl restart ssh
 
 cat >/etc/veridox-bastion.env <<'EOF'
 AWS_REGION="${aws_region}"
