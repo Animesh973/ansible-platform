@@ -51,11 +51,6 @@ variable "backend_log_group" {
   type        = string
 }
 
-variable "nginx_log_group" {
-  description = "CloudWatch Log Group name for Nginx LB access and error logs"
-  type        = string
-}
-
 variable "frontend_log_group_arn" {
   description = "CloudWatch Log Group ARN for frontend logs"
   type        = string
@@ -63,10 +58,5 @@ variable "frontend_log_group_arn" {
 
 variable "backend_log_group_arn" {
   description = "CloudWatch Log Group ARN for backend logs"
-  type        = string
-}
-
-variable "nginx_log_group_arn" {
-  description = "CloudWatch Log Group ARN for Nginx LB access and error logs"
   type        = string
 }

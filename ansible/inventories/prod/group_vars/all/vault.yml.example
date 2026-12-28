@@ -1,0 +1,14 @@
+# Copy this template into an encrypted Ansible Vault file on the control node:
+#   ansible-vault create --vault-id prod@prompt inventories/prod/group_vars/all/vault.yml
+# Or copy and encrypt in place:
+#   cp inventories/prod/group_vars/all/vault.yml.example inventories/prod/group_vars/all/vault.yml
+#   ansible-vault encrypt --vault-id prod@prompt inventories/prod/group_vars/all/vault.yml
+#
+# NEVER commit plaintext secrets to Git.
+
+vault_jwt_secret: "CHANGE_ME_PROD_JWT_SECRET"
+vault_groq_api_key: "CHANGE_ME_PROD_GROQ_API_KEY"
+vault_google_client_id: "CHANGE_ME_PROD_GOOGLE_CLIENT_ID"
+vault_google_client_secret: "CHANGE_ME_PROD_GOOGLE_CLIENT_SECRET"
+vault_brevo_api_key: "CHANGE_ME_PROD_BREVO_API_KEY"
+vault_grafana_admin_password: "CHANGE_ME_PROD_GRAFANA_PASSWORD"

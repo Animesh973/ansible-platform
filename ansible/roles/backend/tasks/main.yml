@@ -1,0 +1,48 @@
+---
+- name: Ensure PDF storage mount directory exists
+  ansible.builtin.file:
+    path: "{{ efs_mount_path }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Check whether EFS mount path is mounted
+  ansible.builtin.command: "mountpoint -q {{ efs_mount_path }}"
+  register: efs_mount_check
+  changed_when: false
+  failed_when: false
+
+- name: Deploy backend container using reusable docker_app role
+  ansible.builtin.include_role:
+    name: docker_app
+  vars:
+    docker_app_name: "{{ container_name }}"
+    docker_app_image: "{{ ecr_repository_url }}:backend-{{ image_tag }}"
+    ecr_registry: "{{ ecr_repository_url.split('/')[0] if '/' in ecr_repository_url else '' }}"
+    docker_app_ports:
+      - "{{ service_port }}:8081"
+    docker_app_env:
+      SERVER_PORT: "8081"
+      SERVER_FORWARD_HEADERS_STRATEGY: framework
+      AWS_REGION: "{{ aws_region }}"
+      SNS_OTP_TOPIC_ARN: "{{ sns_otp_topic_arn }}"
+      DYNAMODB_USERS_TABLE: "{{ dynamodb_users_table }}"
+      DYNAMODB_CONTRACTS_TABLE: "{{ dynamodb_contracts_table }}"
+      DYNAMODB_RATE_LIMITS_TABLE: "{{ dynamodb_rate_limits_table }}"
+      PDF_S3_BUCKET: "{{ pdf_s3_bucket }}"
+      APP_FRONTEND_URL: "{{ app_frontend_url }}"
+      JWT_SECRET: "{{ jwt_secret }}"
+      GROQ_API_KEY: "{{ groq_api_key }}"
+      GOOGLE_CLIENT_ID: "{{ google_client_id }}"
+      GOOGLE_CLIENT_SECRET: "{{ google_client_secret }}"
+      BREVO_API_KEY: "{{ brevo_api_key }}"
+      TESSDATA_PATH: "{{ tessdata_path }}"
+      PDF_STORAGE_PATH: "{{ efs_mount_path }}"
+      EC2_INSTANCE_ID: "{{ ec2_instance_id | default(ansible_facts['hostname']) }}"
+    docker_app_volumes: "{{ [efs_mount_path ~ ':' ~ efs_mount_path] if efs_mount_check.rc == 0 else [] }}"
+    docker_app_log_group: "{{ cloudwatch_log_group }}"
+    docker_app_instance_id: "{{ ec2_instance_id | default(ansible_facts['hostname']) }}"
+    docker_app_health_url: "{{ health_url }}"
+    docker_app_health_retries: "{{ health_retries }}"
+    docker_app_health_delay: "{{ health_interval }}"

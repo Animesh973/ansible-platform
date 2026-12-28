@@ -69,13 +69,7 @@ variable "backend_asg_name" {
 }
 
 variable "internal_alb_dns" {
-  description = "Optional legacy internal backend ALB DNS name"
-  type        = string
-  default     = ""
-}
-
-variable "nginx_lb_private_ip" {
-  description = "Private IP address of the Nginx load balancer EC2 instance"
+  description = "Internal backend ALB DNS name"
   type        = string
 }
 

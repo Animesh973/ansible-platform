@@ -1,0 +1,8 @@
+---
+galaxy_info:
+  role_name: grafana
+  description: Provisions Grafana with direct AWS CloudWatch datasource and verifies API health.
+  min_ansible_version: "2.15"
+dependencies:
+  - role: common
+    tags: [common]

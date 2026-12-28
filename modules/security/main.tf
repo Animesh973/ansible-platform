@@ -1,42 +1,26 @@
-# --------------------------------------------------
-# ALB SECURITY GROUPS (COMMENTED OUT — REPLACED BY NGINX LB)
-# --------------------------------------------------
-# resource "aws_security_group" "public_alb" {
-#   name        = "${var.project_name}-public-alb-sg"
-#   description = "Public access to the Veridox frontend ALB"
-#   vpc_id      = var.vpc_id
-#
-#   tags = {
-#     Name = "${var.project_name}-public-alb-sg"
-#   }
-# }
-#
-# resource "aws_security_group" "internal_alb" {
-#   name        = "${var.project_name}-internal-alb-sg"
-#   description = "Frontend instances can access the backend ALB"
-#   vpc_id      = var.vpc_id
-#
-#   tags = {
-#     Name = "${var.project_name}-internal-alb-sg"
-#   }
-# }
-
-# --------------------------------------------------
-# NGINX LOAD BALANCER SECURITY GROUP
-# --------------------------------------------------
-resource "aws_security_group" "nginx_lb" {
-  name        = "${var.project_name}-nginx-lb-sg"
-  description = "Public Nginx reverse proxy and load balancer replacing ALBs"
+resource "aws_security_group" "public_alb" {
+  name        = "${var.project_name}-public-alb-sg"
+  description = "Public access to the Veridox frontend ALB"
   vpc_id      = var.vpc_id
 
   tags = {
-    Name = "${var.project_name}-nginx-lb-sg"
+    Name = "${var.project_name}-public-alb-sg"
+  }
+}
+
+resource "aws_security_group" "internal_alb" {
+  name        = "${var.project_name}-internal-alb-sg"
+  description = "Frontend instances can access the backend ALB"
+  vpc_id      = var.vpc_id
+
+  tags = {
+    Name = "${var.project_name}-internal-alb-sg"
   }
 }
 
 resource "aws_security_group" "frontend_ec2" {
   name        = "${var.project_name}-frontend-ec2-sg"
-  description = "Frontend instances accept traffic only from the Nginx LB"
+  description = "Frontend instances accept traffic only from the public ALB"
   vpc_id      = var.vpc_id
 
   tags = {
@@ -46,7 +30,7 @@ resource "aws_security_group" "frontend_ec2" {
 
 resource "aws_security_group" "backend_ec2" {
   name        = "${var.project_name}-backend-ec2-sg"
-  description = "Backend instances accept traffic only from the Nginx LB"
+  description = "Backend instances accept traffic only from the internal ALB"
   vpc_id      = var.vpc_id
 
   tags = {
@@ -74,124 +58,48 @@ resource "aws_security_group" "ssm_endpoint" {
   }
 }
 
-# --------------------------------------------------
-# ALB INGRESS RULES (COMMENTED OUT — REPLACED BY NGINX LB)
-# --------------------------------------------------
-# resource "aws_vpc_security_group_ingress_rule" "public_alb_http" {
-#   security_group_id = aws_security_group.public_alb.id
-#   cidr_ipv4         = "0.0.0.0/0"
-#   from_port         = 80
-#   to_port           = 80
-#   ip_protocol       = "tcp"
-# }
-#
-# resource "aws_vpc_security_group_ingress_rule" "internal_alb_backend" {
-#   security_group_id            = aws_security_group.internal_alb.id
-#   referenced_security_group_id = aws_security_group.frontend_ec2.id
-#   description                  = "Allow frontend instances to reach internal backend ALB"
-#   from_port                    = 8081
-#   to_port                      = 8081
-#   ip_protocol                  = "tcp"
-# }
-#
-# resource "aws_vpc_security_group_ingress_rule" "internal_alb_from_bastion" {
-#   security_group_id            = aws_security_group.internal_alb.id
-#   referenced_security_group_id = aws_security_group.bastion.id
-#   description                  = "Allow bastion diagnostics against internal backend ALB"
-#   from_port                    = 8081
-#   to_port                      = 8081
-#   ip_protocol                  = "tcp"
-# }
-#
-# resource "aws_vpc_security_group_ingress_rule" "frontend_from_public_alb" {
-#   security_group_id            = aws_security_group.frontend_ec2.id
-#   referenced_security_group_id = aws_security_group.public_alb.id
-#   description                  = "Allow public ALB to reach frontend instances"
-#   from_port                    = 80
-#   to_port                      = 80
-#   ip_protocol                  = "tcp"
-# }
-#
-# resource "aws_vpc_security_group_ingress_rule" "backend_from_internal_alb" {
-#   security_group_id            = aws_security_group.backend_ec2.id
-#   referenced_security_group_id = aws_security_group.internal_alb.id
-#   description                  = "Allow internal ALB traffic and health checks to backend instances"
-#   from_port                    = 8081
-#   to_port                      = 8081
-#   ip_protocol                  = "tcp"
-# }
-
-# --------------------------------------------------
-# NGINX LOAD BALANCER RULES
-# --------------------------------------------------
-resource "aws_vpc_security_group_ingress_rule" "nginx_lb_http" {
-  security_group_id = aws_security_group.nginx_lb.id
-  description       = "Allow public HTTP traffic to Nginx load balancer"
+resource "aws_vpc_security_group_ingress_rule" "public_alb_http" {
+  security_group_id = aws_security_group.public_alb.id
   cidr_ipv4         = "0.0.0.0/0"
   from_port         = 80
   to_port           = 80
   ip_protocol       = "tcp"
 }
 
-resource "aws_vpc_security_group_ingress_rule" "nginx_lb_backend_from_frontend" {
-  security_group_id            = aws_security_group.nginx_lb.id
+resource "aws_vpc_security_group_ingress_rule" "internal_alb_backend" {
+  security_group_id            = aws_security_group.internal_alb.id
   referenced_security_group_id = aws_security_group.frontend_ec2.id
-  description                  = "Allow frontend instances to reach internal backend pool on Nginx LB"
+  description                  = "Allow frontend instances to reach internal backend ALB"
   from_port                    = 8081
   to_port                      = 8081
   ip_protocol                  = "tcp"
 }
 
-resource "aws_vpc_security_group_ingress_rule" "nginx_lb_backend_from_bastion" {
-  security_group_id            = aws_security_group.nginx_lb.id
+resource "aws_vpc_security_group_ingress_rule" "internal_alb_from_bastion" {
+  security_group_id            = aws_security_group.internal_alb.id
   referenced_security_group_id = aws_security_group.bastion.id
-  description                  = "Allow Bastion diagnostics against Nginx LB backend pool"
+  description                  = "Allow bastion diagnostics against internal backend ALB"
   from_port                    = 8081
   to_port                      = 8081
   ip_protocol                  = "tcp"
 }
 
-resource "aws_vpc_security_group_ingress_rule" "nginx_lb_ssh_from_bastion" {
-  security_group_id            = aws_security_group.nginx_lb.id
-  referenced_security_group_id = aws_security_group.bastion.id
-  description                  = "Allow SSH from Bastion to Nginx LB"
-  from_port                    = 22
-  to_port                      = 22
-  ip_protocol                  = "tcp"
-}
-
-resource "aws_vpc_security_group_ingress_rule" "frontend_from_nginx_lb" {
+resource "aws_vpc_security_group_ingress_rule" "frontend_from_public_alb" {
   security_group_id            = aws_security_group.frontend_ec2.id
-  referenced_security_group_id = aws_security_group.nginx_lb.id
-  description                  = "Allow Nginx LB traffic and health checks to frontend instances"
+  referenced_security_group_id = aws_security_group.public_alb.id
+  description                  = "Allow public ALB to reach frontend instances"
   from_port                    = 80
   to_port                      = 80
   ip_protocol                  = "tcp"
 }
 
-resource "aws_vpc_security_group_ingress_rule" "backend_from_nginx_lb" {
+resource "aws_vpc_security_group_ingress_rule" "backend_from_internal_alb" {
   security_group_id            = aws_security_group.backend_ec2.id
-  referenced_security_group_id = aws_security_group.nginx_lb.id
-  description                  = "Allow Nginx LB traffic and health checks to backend instances"
+  referenced_security_group_id = aws_security_group.internal_alb.id
+  description                  = "Allow internal ALB traffic and health checks to backend instances"
   from_port                    = 8081
   to_port                      = 8081
   ip_protocol                  = "tcp"
-}
-
-resource "aws_vpc_security_group_ingress_rule" "ssm_from_nginx_lb" {
-  security_group_id            = aws_security_group.ssm_endpoint.id
-  referenced_security_group_id = aws_security_group.nginx_lb.id
-  description                  = "Allow Nginx LB EC2 to reach SSM VPC endpoints"
-  from_port                    = 443
-  to_port                      = 443
-  ip_protocol                  = "tcp"
-}
-
-resource "aws_vpc_security_group_egress_rule" "nginx_lb_outbound" {
-  security_group_id = aws_security_group.nginx_lb.id
-  description       = "Allow Nginx LB outbound traffic to frontend/backend instances and AWS APIs"
-  cidr_ipv4         = "0.0.0.0/0"
-  ip_protocol       = "-1"
 }
 
 resource "aws_vpc_security_group_ingress_rule" "efs_from_backend" {
@@ -218,20 +126,17 @@ resource "aws_vpc_security_group_ingress_rule" "ssm_from_backend" {
   ip_protocol                  = "tcp"
 }
 
-# --------------------------------------------------
-# ALB EGRESS RULES (COMMENTED OUT — REPLACED BY NGINX LB)
-# --------------------------------------------------
-# resource "aws_vpc_security_group_egress_rule" "public_alb_outbound" {
-#   security_group_id = aws_security_group.public_alb.id
-#   cidr_ipv4         = "0.0.0.0/0"
-#   ip_protocol       = "-1"
-# }
-#
-# resource "aws_vpc_security_group_egress_rule" "internal_alb_outbound" {
-#   security_group_id = aws_security_group.internal_alb.id
-#   cidr_ipv4         = "0.0.0.0/0"
-#   ip_protocol       = "-1"
-# }
+resource "aws_vpc_security_group_egress_rule" "public_alb_outbound" {
+  security_group_id = aws_security_group.public_alb.id
+  cidr_ipv4         = "0.0.0.0/0"
+  ip_protocol       = "-1"
+}
+
+resource "aws_vpc_security_group_egress_rule" "internal_alb_outbound" {
+  security_group_id = aws_security_group.internal_alb.id
+  cidr_ipv4         = "0.0.0.0/0"
+  ip_protocol       = "-1"
+}
 
 resource "aws_vpc_security_group_egress_rule" "frontend_outbound" {
   security_group_id = aws_security_group.frontend_ec2.id
@@ -402,6 +307,15 @@ resource "aws_vpc_security_group_ingress_rule" "grafana_from_bastion" {
   description                  = "Allow Bastion SSH tunnel access to Grafana UI"
   from_port                    = 3000
   to_port                      = 3000
+  ip_protocol                  = "tcp"
+}
+
+resource "aws_vpc_security_group_ingress_rule" "grafana_ssh_from_bastion" {
+  security_group_id            = aws_security_group.grafana_ec2.id
+  referenced_security_group_id = aws_security_group.bastion.id
+  description                  = "Allow Ansible control node (Bastion) SSH access to Grafana EC2"
+  from_port                    = 22
+  to_port                      = 22
   ip_protocol                  = "tcp"
 }
 

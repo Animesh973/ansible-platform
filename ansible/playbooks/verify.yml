@@ -1,0 +1,42 @@
+---
+- name: Verify backend health endpoints
+  hosts: role_backend
+  gather_facts: false
+  tasks:
+    - name: Check backend /actuator/health
+      ansible.builtin.uri:
+        url: "{{ health_url | default('http://127.0.0.1:8081/actuator/health') }}"
+        status_code: 200
+      register: backend_check
+
+    - name: Report backend status
+      ansible.builtin.debug:
+        msg: "Backend {{ inventory_hostname }} is HEALTHY (HTTP {{ backend_check.status }})"
+
+- name: Verify frontend health endpoints
+  hosts: role_frontend
+  gather_facts: false
+  tasks:
+    - name: Check frontend /health
+      ansible.builtin.uri:
+        url: "{{ health_url | default('http://127.0.0.1:80/health') }}"
+        status_code: 200
+      register: frontend_check
+
+    - name: Report frontend status
+      ansible.builtin.debug:
+        msg: "Frontend {{ inventory_hostname }} is HEALTHY (HTTP {{ frontend_check.status }})"
+
+- name: Verify Grafana API health endpoint
+  hosts: role_grafana
+  gather_facts: false
+  tasks:
+    - name: Check Grafana /api/health
+      ansible.builtin.uri:
+        url: "{{ grafana_health_url | default('http://127.0.0.1:3000/api/health') }}"
+        status_code: 200
+      register: grafana_check
+
+    - name: Report Grafana status
+      ansible.builtin.debug:
+        msg: "Grafana {{ inventory_hostname }} is HEALTHY (HTTP {{ grafana_check.status }})"

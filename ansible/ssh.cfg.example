@@ -1,0 +1,31 @@
+# Example SSH configuration for Ansible connectivity with Veridox AWS EC2 instances.
+# Copy to ~/.ssh/config on your control machine and replace <BASTION_PUBLIC_IP>.
+
+# ------------------------------------------------------------------
+# Option A: Running Ansible FROM the Bastion Control Node (preferred)
+# ------------------------------------------------------------------
+Host 10.0.*
+    User ubuntu
+    IdentityFile ~/.ssh/devops-key.pem
+    IdentitiesOnly yes
+    StrictHostKeyChecking accept-new
+    UserKnownHostsFile /dev/null
+    ServerAliveInterval 30
+    ServerAliveCountMax 3
+
+# ------------------------------------------------------------------
+# Option B: Running Ansible FROM your local workstation via ProxyJump
+# ------------------------------------------------------------------
+Host veridox-bastion
+    HostName <BASTION_PUBLIC_IP>
+    User ubuntu
+    IdentityFile ~/.ssh/devops-key.pem
+    IdentitiesOnly yes
+    ForwardAgent yes
+
+# Host 10.0.*
+#     User ubuntu
+#     IdentityFile ~/.ssh/devops-key.pem
+#     ProxyJump veridox-bastion
+#     StrictHostKeyChecking accept-new
+#     UserKnownHostsFile /dev/null

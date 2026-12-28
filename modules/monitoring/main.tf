@@ -108,10 +108,8 @@ resource "aws_instance" "grafana" {
       aws_region             = var.aws_region
       frontend_log_group     = var.frontend_log_group
       backend_log_group      = var.backend_log_group
-      nginx_log_group        = var.nginx_log_group
       frontend_log_group_arn = var.frontend_log_group_arn
       backend_log_group_arn  = var.backend_log_group_arn
-      nginx_log_group_arn    = var.nginx_log_group_arn
     }))))
   })
 

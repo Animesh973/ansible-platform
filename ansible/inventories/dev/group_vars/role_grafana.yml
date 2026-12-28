@@ -1,0 +1,11 @@
+# Grafana monitoring role variables (DEV)
+grafana_port: 3000
+grafana_image: "grafana/grafana-oss:12.1.0"
+grafana_dir: /opt/grafana
+grafana_health_url: "http://127.0.0.1:3000/api/health"
+grafana_admin_user: admin
+grafana_dashboard_refresh: "1m"
+grafana_default_time_range: "now-1h"
+grafana_logs_time_range: "now-6h"
+grafana_frontend_log_group: /veridox/dev/frontend
+grafana_backend_log_group: /veridox/dev/backend

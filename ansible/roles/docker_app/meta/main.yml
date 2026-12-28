@@ -1,0 +1,8 @@
+---
+# Reusable role: allow both frontend and backend to invoke docker_app independently
+allow_duplicates: true
+galaxy_info:
+  role_name: docker_app
+  description: Reusable ECR login, image pull, container deployment (awslogs), and health wait role.
+  min_ansible_version: "2.15"
+dependencies: []

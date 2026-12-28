@@ -1,0 +1,12 @@
+# Install to /etc/logrotate.d/ansible on the Bastion control node:
+#   sudo cp config/logrotate-ansible /etc/logrotate.d/ansible
+/opt/ansible/logs/*.log {
+    weekly
+    rotate 4
+    compress
+    delaycompress
+    missingok
+    notifempty
+    copytruncate
+    create 0640 ubuntu ubuntu
+}

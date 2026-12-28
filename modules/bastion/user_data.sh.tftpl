@@ -6,7 +6,7 @@ exec > >(tee -a /var/log/veridox-bastion-bootstrap.log) 2>&1
 export DEBIAN_FRONTEND=noninteractive
 
 apt-get -o DPkg::Lock::Timeout=120 update
-apt-get -o DPkg::Lock::Timeout=120 install -y curl unzip jq nginx
+apt-get -o DPkg::Lock::Timeout=120 install -y curl unzip jq nginx git python3-pip python3-venv
 
 TMP_DIR="$(mktemp -d)"
 trap 'rm -rf "$${TMP_DIR}"' EXIT
@@ -23,7 +23,6 @@ BACKEND_TG_ARN="${backend_tg_arn}"
 FRONTEND_ASG_NAME="${frontend_asg_name}"
 BACKEND_ASG_NAME="${backend_asg_name}"
 INTERNAL_ALB_DNS="${internal_alb_dns}"
-NGINX_LB_PRIVATE_IP="${nginx_lb_private_ip}"
 GRAFANA_PRIVATE_IP="${grafana_private_ip}"
 EOF
 chmod 0644 /etc/veridox-bastion.env
@@ -165,9 +164,8 @@ case "$cmd" in
     ;;
 
   health)
-    TARGET_HOST="$${NGINX_LB_PRIVATE_IP:-$INTERNAL_ALB_DNS}"
-    echo "Checking backend pool via Nginx LB: http://$TARGET_HOST:8081/actuator/health"
-    curl -i -sS --max-time 10 "http://$TARGET_HOST:8081/actuator/health"
+    echo "Checking internal backend ALB: http://$INTERNAL_ALB_DNS:8081/actuator/health"
+    curl -i -sS --max-time 10 "http://$INTERNAL_ALB_DNS:8081/actuator/health"
     echo ""
     ;;
 
@@ -232,4 +230,41 @@ esac
 SCRIPT
 
 chmod 0755 /usr/local/bin/switch-service
-echo "Veridox bastion bootstrap completed successfully."
+
+# --------------------------------------------------
+# Centralized Ansible Control Node Setup (Item 9)
+# --------------------------------------------------
+echo "Setting up Ansible control node in /opt/ansible..."
+mkdir -p /opt/ansible/collections \
+         /opt/ansible/logs \
+         /opt/ansible/inventories/dev/group_vars/all \
+         /opt/ansible/inventories/prod/group_vars/all \
+         /opt/ansible/playbooks \
+         /opt/ansible/roles
+
+python3 -m venv /opt/ansible-venv
+/opt/ansible-venv/bin/pip install --upgrade pip
+/opt/ansible-venv/bin/pip install ansible boto3 botocore
+
+# Install AWS & Docker collections in a shared path accessible to ubuntu and SSM
+/opt/ansible-venv/bin/ansible-galaxy collection install \
+  amazon.aws community.docker \
+  -p /opt/ansible/collections
+
+# Symlink Ansible CLI binaries globally
+for bin in ansible ansible-playbook ansible-inventory ansible-vault ansible-galaxy ansible-doc ansible-config; do
+  ln -sf "/opt/ansible-venv/bin/$${bin}" "/usr/local/bin/$${bin}"
+done
+
+chown -R ubuntu:ubuntu /opt/ansible
+chmod 0755 /opt/ansible /opt/ansible/collections /opt/ansible/logs
+
+# Export shared collection path for interactive shells
+cat >/etc/profile.d/ansible-control-node.sh <<'PROFILE'
+export ANSIBLE_COLLECTIONS_PATH="/opt/ansible/collections"
+export ANSIBLE_HOME="/opt/ansible"
+PROFILE
+chmod 0644 /etc/profile.d/ansible-control-node.sh
+
+ansible --version
+echo "Veridox bastion + Ansible control node bootstrap completed successfully."

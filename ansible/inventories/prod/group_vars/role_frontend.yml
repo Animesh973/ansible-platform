@@ -1,0 +1,10 @@
+# Frontend role variables (PROD)
+service_name: frontend
+container_name: veridox-frontend
+service_port: 80
+health_url: "http://127.0.0.1:80/health"
+health_retries: 24
+health_interval: 5
+docker_network_name: veridox-frontend
+cloudwatch_log_group: /veridox/prod/frontend
+backend_upstream: "{{ lookup('env', 'BACKEND_UPSTREAM') | default('', true) }}"

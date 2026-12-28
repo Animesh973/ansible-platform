@@ -1,0 +1,11 @@
+apiVersion: 1
+datasources:
+  - name: CloudWatch
+    uid: cloudwatch
+    type: cloudwatch
+    isDefault: true
+    editable: true
+    jsonData:
+      authType: default
+      defaultRegion: {{ aws_region }}
+      customMetricsNamespaces: {{ cloudwatch_namespace }}

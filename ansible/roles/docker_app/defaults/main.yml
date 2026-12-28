@@ -1,0 +1,14 @@
+---
+aws_region: ap-southeast-2
+docker_app_name: ""
+docker_app_image: ""
+docker_app_ports: []
+docker_app_env: {}
+docker_app_volumes: []
+docker_app_networks: []
+docker_app_log_group: ""
+docker_app_instance_id: "{{ ansible_facts['hostname'] }}"
+docker_app_health_url: ""
+docker_app_health_retries: 24
+docker_app_health_delay: 5
+ecr_registry: ""

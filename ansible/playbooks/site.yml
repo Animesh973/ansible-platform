@@ -1,0 +1,73 @@
+---
+# Master orchestration playbook for Veridox three-tier AWS platform.
+# Strict execution order per host: pre_tasks -> meta dependencies -> roles -> handlers -> post_tasks
+# Cross-tier order: common -> backend (rolling) -> frontend (rolling) -> grafana -> verify
+
+- name: Phase 1 — Base configuration on all EC2 nodes
+  hosts: all
+  gather_facts: true
+  tags: [common]
+  pre_tasks:
+    - name: Validate required environment variables
+      ansible.builtin.assert:
+        that:
+          - env_name is defined and (env_name | length > 0)
+          - aws_region is defined and (aws_region | length > 0)
+          - project_name is defined and (project_name | length > 0)
+        fail_msg: "env_name, aws_region, and project_name must be defined in group_vars."
+      tags: [always]
+
+    - name: Display target host summary using gathered Ansible facts
+      ansible.builtin.debug:
+        msg: >-
+          Configuring {{ inventory_hostname }}
+          ({{ ansible_facts['distribution'] }} {{ ansible_facts['distribution_version'] }},
+          {{ ansible_facts['processor_vcpus'] | default(1) }} vCPU,
+          {{ ansible_facts['memtotal_mb'] | default(0) }} MB RAM,
+          IP={{ ansible_facts['default_ipv4']['address'] | default(inventory_hostname) }})
+          for env={{ env_name }}, region={{ aws_region }}
+      tags: [always]
+  roles:
+    - role: common
+  post_tasks:
+    - name: Flush pending base handlers before application rollout
+      ansible.builtin.meta: flush_handlers
+
+- name: Phase 2 — Deploy Veridox backend service (rolling, stop on failure)
+  hosts: role_backend
+  gather_facts: true
+  serial: 1
+  max_fail_percentage: 0
+  any_errors_fatal: true
+  tags: [backend]
+  roles:
+    - role: backend
+  post_tasks:
+    - name: Flush pending backend handlers
+      ansible.builtin.meta: flush_handlers
+
+- name: Phase 3 — Deploy Veridox frontend service (rolling)
+  hosts: role_frontend
+  gather_facts: true
+  serial: 1
+  max_fail_percentage: 0
+  tags: [frontend]
+  roles:
+    - role: frontend
+  post_tasks:
+    - name: Flush pending frontend handlers
+      ansible.builtin.meta: flush_handlers
+
+- name: Phase 4 — Configure Grafana monitoring (CloudWatch datasource)
+  hosts: role_grafana
+  gather_facts: true
+  tags: [grafana]
+  roles:
+    - role: grafana
+  post_tasks:
+    - name: Flush pending Grafana handlers
+      ansible.builtin.meta: flush_handlers
+
+- name: Phase 5 — End-to-end post-deployment health verification
+  tags: [verify]
+  ansible.builtin.import_playbook: verify.yml

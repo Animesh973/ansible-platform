@@ -1,0 +1,17 @@
+---
+common_packages:
+  - curl
+  - unzip
+  - jq
+  - ca-certificates
+  - openssl
+  - docker.io
+
+aws_region: ap-southeast-2
+cloudwatch_namespace: Veridox/EC2
+cloudwatch_metrics_interval: 60
+cloudwatch_log_group: ""
+cloudwatch_agent_deb_url: "https://amazoncloudwatch-agent.s3.amazonaws.com/ubuntu/amd64/latest/amazon-cloudwatch-agent.deb"
+cloudwatch_agent_config_path: /opt/aws/amazon-cloudwatch-agent/etc/amazon-cloudwatch-agent.json
+awscli_zip_url: "https://awscli.amazonaws.com/awscli-exe-linux-x86_64.zip"
+service_name: "{{ (tags.Role | default('app')) | lower }}"

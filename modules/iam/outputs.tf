@@ -17,7 +17,3 @@ output "ec2_role_arn" {
 output "monitoring_instance_profile_name" {
   value = aws_iam_instance_profile.monitoring.name
 }
-
-output "nginx_lb_instance_profile_name" {
-  value = aws_iam_instance_profile.nginx_lb.name
-}

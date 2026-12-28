@@ -1,0 +1,18 @@
+# Backend role variables (PROD)
+service_name: backend
+container_name: veridox-backend
+service_port: 8081
+health_url: "http://127.0.0.1:8081/actuator/health"
+health_retries: 36
+health_interval: 5
+cloudwatch_log_group: /veridox/prod/backend
+
+# Storage & runtime paths
+efs_mount_path: /mnt/veridox/pdfs
+tessdata_path: /app/tessdata
+
+# DynamoDB / S3 names (override via extra-vars or CI if needed)
+dynamodb_users_table: veridox-prod-users
+dynamodb_contracts_table: veridox-prod-contracts
+dynamodb_rate_limits_table: veridox-prod-rate-limits
+pdf_s3_bucket: "{{ lookup('env', 'PDF_S3_BUCKET') | default('', true) }}"

@@ -1,0 +1,7 @@
+---
+- name: Deploy Veridox backend service
+  hosts: role_backend
+  gather_facts: true
+  serial: 1
+  roles:
+    - role: backend

@@ -1,0 +1,33 @@
+plugin: amazon.aws.aws_ec2
+
+regions:
+  - ap-southeast-2
+
+# Discover only running EC2 instances belonging to Veridox DEV
+filters:
+  instance-state-name: running
+  tag:Project: veridox-dev
+  tag:Environment: dev
+
+# Exclude the control node (Bastion) so targeting 'all' manages only app & monitoring hosts
+exclude_filters:
+  - tag:Role: Bastion
+
+# Connect over private VPC IP addresses
+compose:
+  ansible_host: private_ip_address
+
+hostnames:
+  - private-ip-address
+
+# Automatically group hosts by Role, Environment, and Availability Zone
+keyed_groups:
+  - key: tags.Role | lower
+    prefix: role
+    separator: "_"
+  - key: tags.Environment | lower
+    prefix: env
+    separator: "_"
+  - key: placement.availability_zone
+    prefix: az
+    separator: "_"

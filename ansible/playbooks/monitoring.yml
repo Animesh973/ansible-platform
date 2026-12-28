@@ -1,0 +1,6 @@
+---
+- name: Configure Veridox Grafana monitoring (CloudWatch datasource)
+  hosts: role_grafana
+  gather_facts: true
+  roles:
+    - role: grafana

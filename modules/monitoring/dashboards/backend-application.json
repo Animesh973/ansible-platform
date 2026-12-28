@@ -1,16 +1,16 @@
 {
   "uid": "veridox-backend-app",
-  "title": "Veridox - Nginx Traffic & Application Logs (CloudWatch Logs)",
-  "tags": ["veridox", "cloudwatch", "logs", "nginx"],
+  "title": "Veridox - Application & ALB Logs (CloudWatch)",
+  "tags": ["veridox", "cloudwatch", "logs", "alb"],
   "timezone": "browser",
   "schemaVersion": 39,
-  "version": 2,
+  "version": 3,
   "refresh": "1m",
-  "time": { "from": "now-3h", "to": "now" },
+  "time": { "from": "now-6h", "to": "now" },
   "panels": [
     {
       "id": 1,
-      "title": "Nginx LB Requests by HTTP Status",
+      "title": "ALB Request Count (AWS/ApplicationELB)",
       "type": "timeseries",
       "gridPos": { "h": 8, "w": 12, "x": 0, "y": 0 },
       "datasource": { "type": "cloudwatch", "uid": "cloudwatch" },
@@ -18,20 +18,24 @@
         {
           "datasource": { "type": "cloudwatch", "uid": "cloudwatch" },
           "refId": "A",
-          "queryMode": "Logs",
+          "queryMode": "Metrics",
+          "metricQueryType": 0,
+          "metricEditorMode": 0,
           "region": "${aws_region}",
-          "logGroups": [
-            { "arn": "${nginx_log_group_arn}", "name": "${nginx_log_group}" }
-          ],
-          "logGroupNames": ["${nginx_log_group}"],
-          "expression": "filter @logStream like /-access$/ | stats count() as requests by bin(1m) as t, status"
+          "namespace": "AWS/ApplicationELB",
+          "metricName": "RequestCount",
+          "statistic": "Sum",
+          "period": "60",
+          "dimensions": { "LoadBalancer": "*" },
+          "matchExact": true,
+          "label": "$${PROP('Dim.LoadBalancer')}"
         }
       ],
       "fieldConfig": { "defaults": { "unit": "short" } }
     },
     {
       "id": 2,
-      "title": "Nginx LB Avg Request Latency (s)",
+      "title": "ALB Unhealthy Targets & 5xx Errors",
       "type": "timeseries",
       "gridPos": { "h": 8, "w": 12, "x": 12, "y": 0 },
       "datasource": { "type": "cloudwatch", "uid": "cloudwatch" },
@@ -39,42 +43,41 @@
         {
           "datasource": { "type": "cloudwatch", "uid": "cloudwatch" },
           "refId": "A",
-          "queryMode": "Logs",
+          "queryMode": "Metrics",
+          "metricQueryType": 0,
+          "metricEditorMode": 0,
           "region": "${aws_region}",
-          "logGroups": [
-            { "arn": "${nginx_log_group_arn}", "name": "${nginx_log_group}" }
-          ],
-          "logGroupNames": ["${nginx_log_group}"],
-          "expression": "filter @logStream like /-access$/ | stats avg(request_time) as avg_latency_s by bin(1m) as t"
+          "namespace": "AWS/ApplicationELB",
+          "metricName": "HTTPCode_Target_5XX_Count",
+          "statistic": "Sum",
+          "period": "60",
+          "dimensions": { "LoadBalancer": "*" },
+          "matchExact": true,
+          "label": "5xx - $${PROP('Dim.LoadBalancer')}"
+        },
+        {
+          "datasource": { "type": "cloudwatch", "uid": "cloudwatch" },
+          "refId": "B",
+          "queryMode": "Metrics",
+          "metricQueryType": 0,
+          "metricEditorMode": 0,
+          "region": "${aws_region}",
+          "namespace": "AWS/ApplicationELB",
+          "metricName": "UnHealthyHostCount",
+          "statistic": "Maximum",
+          "period": "60",
+          "dimensions": { "LoadBalancer": "*", "TargetGroup": "*" },
+          "matchExact": true,
+          "label": "Unhealthy - $${PROP('Dim.TargetGroup')}"
         }
       ],
-      "fieldConfig": { "defaults": { "unit": "s" } }
+      "fieldConfig": { "defaults": { "unit": "short" } }
     },
     {
       "id": 3,
-      "title": "HTTP 5xx Errors (Nginx LB)",
-      "type": "table",
-      "gridPos": { "h": 7, "w": 24, "x": 0, "y": 8 },
-      "datasource": { "type": "cloudwatch", "uid": "cloudwatch" },
-      "targets": [
-        {
-          "datasource": { "type": "cloudwatch", "uid": "cloudwatch" },
-          "refId": "A",
-          "queryMode": "Logs",
-          "region": "${aws_region}",
-          "logGroups": [
-            { "arn": "${nginx_log_group_arn}", "name": "${nginx_log_group}" }
-          ],
-          "logGroupNames": ["${nginx_log_group}"],
-          "expression": "filter @logStream like /-access$/ and status >= 500 | fields @timestamp, method, uri, status, upstream_addr, request_time | sort @timestamp desc | limit 50"
-        }
-      ]
-    },
-    {
-      "id": 4,
       "title": "Backend Application Logs (${backend_log_group})",
       "type": "logs",
-      "gridPos": { "h": 9, "w": 12, "x": 0, "y": 15 },
+      "gridPos": { "h": 10, "w": 12, "x": 0, "y": 8 },
       "datasource": { "type": "cloudwatch", "uid": "cloudwatch" },
       "targets": [
         {
@@ -91,10 +94,10 @@
       ]
     },
     {
-      "id": 5,
-      "title": "Frontend & Nginx LB Error Logs",
+      "id": 4,
+      "title": "Frontend Application Logs (${frontend_log_group})",
       "type": "logs",
-      "gridPos": { "h": 9, "w": 12, "x": 12, "y": 15 },
+      "gridPos": { "h": 10, "w": 12, "x": 12, "y": 8 },
       "datasource": { "type": "cloudwatch", "uid": "cloudwatch" },
       "targets": [
         {
@@ -103,10 +106,9 @@
           "queryMode": "Logs",
           "region": "${aws_region}",
           "logGroups": [
-            { "arn": "${frontend_log_group_arn}", "name": "${frontend_log_group}" },
-            { "arn": "${nginx_log_group_arn}", "name": "${nginx_log_group}" }
+            { "arn": "${frontend_log_group_arn}", "name": "${frontend_log_group}" }
           ],
-          "logGroupNames": ["${frontend_log_group}", "${nginx_log_group}"],
+          "logGroupNames": ["${frontend_log_group}"],
           "expression": "fields @timestamp, @logStream, @message | sort @timestamp desc | limit 100"
         }
       ]

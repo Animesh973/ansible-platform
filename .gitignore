@@ -13,3 +13,11 @@ crash.*.log
 
 # Variable files containing sensitive values
 *.tfvars.json
+
+# Ansible secrets, SSH keys, and runtime logs
+*.pem
+.vault_pass
+*.vault.tmp
+ansible/inventories/*/group_vars/all/vault.yml.decrypted
+ansible/logs/*.log
+ansible/logs/reports/

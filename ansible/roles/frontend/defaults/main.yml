@@ -1,0 +1,12 @@
+---
+service_name: frontend
+container_name: veridox-frontend
+service_port: 80
+docker_network_name: veridox-frontend
+health_url: "http://127.0.0.1:80/health"
+health_retries: 24
+health_interval: 5
+cloudwatch_log_group: ""
+ecr_repository_url: ""
+image_tag: dev
+backend_upstream: ""
