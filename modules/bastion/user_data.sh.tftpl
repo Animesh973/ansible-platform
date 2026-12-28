@@ -6,7 +6,7 @@ exec > >(tee -a /var/log/veridox-bastion-bootstrap.log) 2>&1
 export DEBIAN_FRONTEND=noninteractive
 
 apt-get -o DPkg::Lock::Timeout=120 update
-apt-get -o DPkg::Lock::Timeout=120 install -y curl unzip jq nginx git python3-pip python3-venv
+apt-get -o DPkg::Lock::Timeout=120 install -y curl unzip jq nginx git python3-pip python3-venv sshpass
 
 TMP_DIR="$(mktemp -d)"
 trap 'rm -rf "$${TMP_DIR}"' EXIT
