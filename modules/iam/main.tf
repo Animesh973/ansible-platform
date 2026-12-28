@@ -53,6 +53,38 @@ resource "aws_iam_role_policy_attachment" "cloudwatch" {
   policy_arn = "arn:aws:iam::aws:policy/CloudWatchAgentServerPolicy"
 }
 
+resource "aws_iam_role_policy" "frontend_ssh_secret" {
+  name = "${var.project_name}-frontend-ssh-secret"
+  role = aws_iam_role.frontend.id
+
+  policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [
+      {
+        Effect   = "Allow"
+        Action   = ["secretsmanager:GetSecretValue"]
+        Resource = "arn:aws:secretsmanager:${data.aws_region.current.region}:${data.aws_caller_identity.current.account_id}:secret:${var.project_name}/bastion-ssh-password-*"
+      }
+    ]
+  })
+}
+
+resource "aws_iam_role_policy" "backend_ssh_secret" {
+  name = "${var.project_name}-backend-ssh-secret"
+  role = aws_iam_role.backend.id
+
+  policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [
+      {
+        Effect   = "Allow"
+        Action   = ["secretsmanager:GetSecretValue"]
+        Resource = "arn:aws:secretsmanager:${data.aws_region.current.region}:${data.aws_caller_identity.current.account_id}:secret:${var.project_name}/bastion-ssh-password-*"
+      }
+    ]
+  })
+}
+
 resource "aws_iam_role_policy" "backend_application_parameters" {
   name = "${var.project_name}-backend-read-application-parameters"
   role = aws_iam_role.backend.id
@@ -397,6 +429,14 @@ resource "aws_iam_role_policy" "grafana_cloudwatch_read" {
           "kms:Decrypt"
         ]
         Resource = "*"
+      },
+      {
+        Sid    = "AllowGrafanaReadSshPassword"
+        Effect = "Allow"
+        Action = [
+          "secretsmanager:GetSecretValue"
+        ]
+        Resource = "arn:aws:secretsmanager:${data.aws_region.current.region}:${data.aws_caller_identity.current.account_id}:secret:${var.project_name}/bastion-ssh-password-*"
       }
     ]
   })

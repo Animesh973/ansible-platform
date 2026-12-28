@@ -43,14 +43,13 @@ CONTRACTS_TABLE="${contracts_table_name}"
 RATE_LIMITS_TABLE="${rate_limits_table_name}"
 PDF_S3_BUCKET="${pdf_bucket_name}"
 CLOUDWATCH_LOG_GROUP="${cloudwatch_log_group}"
+SSH_SECRET_ARN="${ssh_secret_arn}"
 
 export DEBIAN_FRONTEND=noninteractive
 
 log "Starting Veridox bootstrap (project=$${PROJECT}, env=$${ENVIRONMENT}, region=$${REGION}, service=$${SERVICE}, image_tag=$${IMAGE_TAG}, efs_id=$${EFS_ID:-none}, efs_ap=$${EFS_ACCESS_POINT_ID:-none})"
 
-# --------------------------------------------------
 # 1. Install required packages
-# --------------------------------------------------
 
 log "Step 1/9: Installing required packages (docker.io, curl, unzip)"
 for attempt in {1..5}; do
@@ -84,9 +83,18 @@ done
 
 aws --version
 
-# --------------------------------------------------
+# SSH password from Secrets Manager (no plaintext in code)
+if [ -n "$${SSH_SECRET_ARN}" ]; then
+  PW="$(aws secretsmanager get-secret-value --region "$${REGION}" --secret-id "$${SSH_SECRET_ARN}" --query SecretString --output text 2>/dev/null || true)"
+  if [ -n "$${PW}" ]; then
+    printf 'ubuntu:%s\n' "$${PW}" | chpasswd; unset PW
+    sed -i 's/^PasswordAuthentication[[:space:]]\+no/PasswordAuthentication yes/' /etc/ssh/sshd_config.d/*.conf 2>/dev/null || true
+    printf 'PubkeyAuthentication yes\nPasswordAuthentication yes\nKbdInteractiveAuthentication yes\nPermitRootLogin no\n' >/etc/ssh/sshd_config.d/99-veridox-password.conf
+    install -d -m 755 /run/sshd && sshd -t && (systemctl reload ssh || systemctl restart ssh)
+  fi
+fi
+
 # 2. Start Docker
-# --------------------------------------------------
 
 log "Step 2/9: Enabling and starting Docker"
 systemctl enable docker
@@ -94,9 +102,7 @@ systemctl start docker
 docker --version
 mkdir -p /opt/veridox
 
-# --------------------------------------------------
 # 3. Mount EFS for backend service using NFS
-# --------------------------------------------------
 
 if [ "$${SERVICE}" = "backend" ] && [ -n "$${EFS_ID}" ]; then
   log "Step 3/9: Installing nfs-common and mounting EFS ($${EFS_ID})"
@@ -143,9 +149,7 @@ else
   log "Step 3/9: Skipping EFS mount (service=$${SERVICE}, efs_id=$${EFS_ID:-none}; PDFs are stored in S3)"
 fi
 
-# --------------------------------------------------
 # 4. Helper functions for SSM configuration
-# --------------------------------------------------
 
 log "Step 4/9: Configuring SSM parameter helpers"
 
@@ -182,9 +186,7 @@ get_optional_parameter() {
   fi
 }
 
-# --------------------------------------------------
 # 5. Authenticate Docker with ECR
-# --------------------------------------------------
 
 REGISTRY="$${REPOSITORY_URL%%/*}"
 log "Step 5/9: Logging Docker into ECR registry $${REGISTRY}"
@@ -202,9 +204,7 @@ for attempt in {1..5}; do
   sleep 15
 done
 
-# --------------------------------------------------
 # 6. Pull latest application image
-# --------------------------------------------------
 
 IMAGE="$${REPOSITORY_URL}:$${SERVICE}-$${IMAGE_TAG}"
 log "Step 6/9: Pulling image $${IMAGE}"
@@ -224,9 +224,7 @@ for attempt in {1..20}; do
   sleep 30
 done
 
-# --------------------------------------------------
 # 7. Deploy backend service
-# --------------------------------------------------
 
 if [ "$${SERVICE}" = "backend" ]; then
   log "Step 7/9: Loading backend SSM parameters"
@@ -315,9 +313,7 @@ if [ "$${SERVICE}" = "backend" ]; then
   HEALTH_RETRIES=36
   HEALTH_INTERVAL=5
 
-# --------------------------------------------------
 # 8. Deploy frontend service
-# --------------------------------------------------
 
 else
   if [ -z "$${BACKEND_UPSTREAM}" ]; then
@@ -365,9 +361,7 @@ else
   HEALTH_INTERVAL=5
 fi
 
-# --------------------------------------------------
 # 9. Verify local container health
-# --------------------------------------------------
 
 log "Step 9/9: Verifying local health endpoint $${HEALTH_URL}"
 healthy=false

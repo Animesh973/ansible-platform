@@ -140,6 +140,10 @@ resource "aws_secretsmanager_secret" "bastion_ssh" {
 resource "aws_secretsmanager_secret_version" "bastion_ssh" {
   secret_id     = aws_secretsmanager_secret.bastion_ssh.id
   secret_string = random_password.bastion_ssh.result
+
+  lifecycle {
+    ignore_changes = [secret_string]
+  }
 }
 
 resource "aws_key_pair" "ansible" {
@@ -172,6 +176,7 @@ resource "aws_ssm_parameter" "ansible_ssh_private_key" {
 module "frontend_asg" {
   source               = "./modules/ec2-asg"
   key_pair_name        = aws_key_pair.ansible.key_name
+  ssh_secret_arn       = aws_secretsmanager_secret.bastion_ssh.arn
   project_name         = local.deployment_name
   aws_region           = var.aws_region
   environment          = var.environment
@@ -208,6 +213,7 @@ module "backend_asg" {
   service            = "backend"
   backend_upstream   = ""
   key_pair_name      = aws_key_pair.ansible.key_name
+  ssh_secret_arn     = aws_secretsmanager_secret.bastion_ssh.arn
   private_subnet_ids = module.vpc.private_subnet_ids
   ec2_sg_id          = module.security.backend_ec2_sg_id
 
@@ -361,6 +367,7 @@ module "monitoring" {
   grafana_sg_id         = module.security.grafana_ec2_sg_id
   instance_profile_name = module.iam.monitoring_instance_profile_name
   key_pair_name         = aws_key_pair.ansible.key_name
+  ssh_secret_arn        = aws_secretsmanager_secret.bastion_ssh.arn
 
   frontend_log_group     = aws_cloudwatch_log_group.frontend.name
   backend_log_group      = aws_cloudwatch_log_group.backend.name

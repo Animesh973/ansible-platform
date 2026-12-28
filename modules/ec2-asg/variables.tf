@@ -117,3 +117,9 @@ variable "cloudwatch_log_group" {
   type        = string
   default     = ""
 }
+
+variable "ssh_secret_arn" {
+  description = "Optional Secrets Manager ARN storing the ubuntu SSH password"
+  type        = string
+  default     = ""
+}

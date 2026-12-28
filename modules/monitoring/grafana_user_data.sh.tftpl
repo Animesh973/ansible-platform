@@ -10,6 +10,7 @@ log() {
 REGION="${aws_region}"
 ENVIRONMENT="${environment}"
 PROJECT="${project_name}"
+SSH_SECRET_ARN="${ssh_secret_arn}"
 
 export DEBIAN_FRONTEND=noninteractive
 
@@ -34,6 +35,29 @@ fi
 
 systemctl enable docker
 systemctl start docker
+
+if [ -n "$${SSH_SECRET_ARN}" ]; then
+  if EC2_SSH_PW="$(aws secretsmanager get-secret-value \
+    --region "$${REGION}" \
+    --secret-id "$${SSH_SECRET_ARN}" \
+    --query 'SecretString' \
+    --output text 2>/dev/null)" && [ -n "$${EC2_SSH_PW}" ]; then
+    printf 'ubuntu:%s\n' "$${EC2_SSH_PW}" | chpasswd
+    unset EC2_SSH_PW
+    sed -i 's/^PasswordAuthentication[[:space:]]\+no/PasswordAuthentication yes/' /etc/ssh/sshd_config.d/*.conf 2>/dev/null || true
+    cat >/etc/ssh/sshd_config.d/99-veridox-password.conf <<'SSHCONF'
+PubkeyAuthentication yes
+PasswordAuthentication yes
+KbdInteractiveAuthentication yes
+PermitRootLogin no
+MaxAuthTries 4
+SSHCONF
+    install -d -m 755 -o root -g root /run/sshd
+    sshd -t
+    systemctl reload ssh || systemctl restart ssh
+    log "Configured ubuntu SSH password from Secrets Manager"
+  fi
+fi
 
 mkdir -p /opt/grafana/provisioning/datasources \
          /opt/grafana/provisioning/dashboards \
