@@ -27,8 +27,8 @@ sed -i 's/^PasswordAuthentication[[:space:]]\+no/PasswordAuthentication yes/' /e
 
 cat >/etc/ssh/sshd_config.d/99-bastion-password.conf <<'SSHCONF'
 PubkeyAuthentication yes
-PasswordAuthentication no
-KbdInteractiveAuthentication no
+PasswordAuthentication yes
+KbdInteractiveAuthentication yes
 PermitRootLogin no
 MaxAuthTries 4
 SSHCONF

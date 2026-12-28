@@ -99,9 +99,10 @@ resource "aws_instance" "grafana" {
   }
 
   user_data = templatefile("${path.module}/grafana_user_data.sh.tftpl", {
-    aws_region   = var.aws_region
-    environment  = var.environment
-    project_name = var.project_name
+    aws_region     = var.aws_region
+    environment    = var.environment
+    project_name   = var.project_name
+    ssh_secret_arn = var.ssh_secret_arn
     ec2_dashboard_json_gz = base64gzip(jsonencode(jsondecode(templatefile("${path.module}/dashboards/ec2-infrastructure.json", {
       aws_region = var.aws_region
     }))))

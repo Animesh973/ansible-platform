@@ -65,3 +65,9 @@ variable "backend_log_group_arn" {
   description = "CloudWatch Log Group ARN for backend logs"
   type        = string
 }
+
+variable "ssh_secret_arn" {
+  description = "Optional Secrets Manager ARN storing the ubuntu SSH password"
+  type        = string
+  default     = ""
+}

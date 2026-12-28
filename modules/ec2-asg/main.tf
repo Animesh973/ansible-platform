@@ -54,6 +54,7 @@ resource "aws_launch_template" "app" {
       rate_limits_table_name = var.rate_limits_table_name
       pdf_bucket_name        = var.pdf_bucket_name
       cloudwatch_log_group   = var.cloudwatch_log_group
+      ssh_secret_arn         = var.ssh_secret_arn
       install_node_exporter  = "false"
     }
   ))
