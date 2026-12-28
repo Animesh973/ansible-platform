@@ -344,6 +344,15 @@ resource "aws_vpc_security_group_ingress_rule" "ssm_from_grafana" {
   ip_protocol                  = "tcp"
 }
 
+resource "aws_vpc_security_group_ingress_rule" "ssm_from_bastion" {
+  security_group_id            = aws_security_group.ssm_endpoint.id
+  referenced_security_group_id = aws_security_group.bastion.id
+  description                  = "Allow Bastion EC2 to reach SSM VPC endpoints"
+  from_port                    = 443
+  to_port                      = 443
+  ip_protocol                  = "tcp"
+}
+
 resource "aws_vpc_security_group_ingress_rule" "bastion_grafana_ui" {
   security_group_id = aws_security_group.bastion.id
   description       = "Allow Grafana UI via Bastion reverse proxy from admin IP"

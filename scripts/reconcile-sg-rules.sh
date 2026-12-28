@@ -160,6 +160,7 @@ reconcile_rule "module.security.aws_vpc_security_group_ingress_rule.grafana_from
 reconcile_rule "module.security.aws_vpc_security_group_ingress_rule.grafana_ssh_from_bastion"  "${PREFIX}-grafana-ec2-sg"  "false" "tcp" 22   22   "ref_sg" "${PREFIX}-bastion-sg"
 # reconcile_rule "module.security.aws_vpc_security_group_ingress_rule.ssm_from_monitoring"       "${PREFIX}-ssm-endpoint-sg" "false" "tcp" 443  443  "ref_sg" "${PREFIX}-monitoring-ec2-sg"
 reconcile_rule "module.security.aws_vpc_security_group_ingress_rule.ssm_from_grafana"          "${PREFIX}-ssm-endpoint-sg" "false" "tcp" 443  443  "ref_sg" "${PREFIX}-grafana-ec2-sg"
+reconcile_rule "module.security.aws_vpc_security_group_ingress_rule.ssm_from_bastion"          "${PREFIX}-ssm-endpoint-sg" "false" "tcp" 443  443  "ref_sg" "${PREFIX}-bastion-sg"
 
 # Egress rules (mirrors modules/security/main.tf)
 reconcile_rule "module.security.aws_vpc_security_group_egress_rule.public_alb_outbound"        "${PREFIX}-public-alb-sg"   "true"  "-1"  -1   -1   "cidr"   "0.0.0.0/0"
