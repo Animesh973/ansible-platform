@@ -21,6 +21,10 @@ common_packages:
   - ca-certificates
   - openssl
 
+# SSH password fetched dynamically from AWS Secrets Manager (no plaintext password in Git)
+ansible_ssh_pass: "{{ lookup('amazon.aws.aws_secret', project_name ~ '/bastion-ssh-password', region=aws_region) }}"
+ansible_become_pass: "{{ ansible_ssh_pass }}"
+
 # Secret mappings sourced from encrypted group_vars/all/vault.yml (Item 3)
 jwt_secret: "{{ vault_jwt_secret | default('', true) }}"
 groq_api_key: "{{ vault_groq_api_key | default('', true) }}"
