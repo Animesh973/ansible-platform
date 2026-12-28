@@ -62,6 +62,15 @@ printf '\n' >> /home/ubuntu/.ssh/veridox-ansible.pem
 chown ubuntu:ubuntu /home/ubuntu/.ssh/veridox-ansible.pem
 chmod 600 /home/ubuntu/.ssh/veridox-ansible.pem
 
+cat >/home/ubuntu/.ssh/config <<'SSH_CFG'
+Host 10.0.*
+  User ubuntu
+  IdentityFile ~/.ssh/veridox-ansible.pem
+  StrictHostKeyChecking accept-new
+SSH_CFG
+chown ubuntu:ubuntu /home/ubuntu/.ssh/config
+chmod 600 /home/ubuntu/.ssh/config
+
 # Configure Nginx reverse proxy to expose private Grafana UI on port 3000
 cat >/etc/nginx/sites-available/grafana <<'NGINX_CONF'
 server {
