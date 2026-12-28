@@ -232,3 +232,7 @@ output "grafana_ssm_port_forward_hint" {
   description = "Access Grafana UI securely via SSM Session Manager port forwarding"
   value       = "aws ssm start-session --region ${var.aws_region} --target ${module.monitoring.grafana_instance_id} --document-name AWS-StartPortForwardingSession --parameters '{\"portNumber\":[\"3000\"],\"localPortNumber\":[\"3000\"]}'"
 }
+output "bastion_ssh_secret_name" {
+  description = "AWS Secrets Manager secret holding Bastion ubuntu SSH password"
+  value       = aws_secretsmanager_secret.bastion_ssh.name
+}

@@ -1,0 +1,48 @@
+---
+# Strict execution order for Task 2: Automated Linux Server Provisioning and Hardening
+# Runs foundations first (users -> sudo -> ssh -> packages -> hostname/tz -> storage -> systemd)
+# before locking down firewall, patching, log rotation, and kernel/auditd hardening.
+
+- name: 1. Manage Linux users and groups
+  ansible.builtin.import_tasks: users.yml
+  tags: [hardening, users]
+
+- name: 2. Manage sudo privileges
+  ansible.builtin.import_tasks: sudo.yml
+  tags: [hardening, sudo]
+
+- name: 3. Harden SSH security and authentication
+  ansible.builtin.import_tasks: ssh.yml
+  tags: [hardening, ssh]
+
+- name: 4. Manage system packages and dependencies
+  ansible.builtin.import_tasks: packages.yml
+  tags: [hardening, packages]
+
+- name: 5. Configure hostname and timezone
+  ansible.builtin.import_tasks: hostname_timezone.yml
+  tags: [hardening, hostname, timezone]
+
+- name: 6. Configure disk, filesystem, and storage management
+  ansible.builtin.import_tasks: storage.yml
+  tags: [hardening, storage]
+
+- name: 7. Manage systemd services
+  ansible.builtin.import_tasks: systemd.yml
+  tags: [hardening, systemd]
+
+- name: 8. Configure host firewall and Fail2ban
+  ansible.builtin.import_tasks: firewall.yml
+  tags: [hardening, firewall]
+
+- name: 9. Configure automated system updates and patch management
+  ansible.builtin.import_tasks: updates.yml
+  tags: [hardening, updates]
+
+- name: 10. Configure log rotation and system cleanup
+  ansible.builtin.import_tasks: logrotate_cleanup.yml
+  tags: [hardening, logrotate, cleanup]
+
+- name: 11. Apply Linux kernel, file permission, and auditd hardening
+  ansible.builtin.import_tasks: security.yml
+  tags: [hardening, security]

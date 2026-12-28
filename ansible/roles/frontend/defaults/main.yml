@@ -1,6 +1,9 @@
 ---
 service_name: frontend
 container_name: veridox-frontend
+frontend_node_major_version: 22
+frontend_packages:
+  - nginx
 service_port: 80
 docker_network_name: veridox-frontend
 health_url: "http://127.0.0.1:80/health"

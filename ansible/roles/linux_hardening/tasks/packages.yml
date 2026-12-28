@@ -1,0 +1,13 @@
+---
+- name: Install baseline security and operations packages
+  ansible.builtin.apt:
+    name: "{{ hardening_packages_present }}"
+    state: present
+    update_cache: true
+    cache_valid_time: 3600
+
+- name: Remove insecure legacy packages
+  ansible.builtin.apt:
+    name: "{{ hardening_packages_absent }}"
+    state: absent
+    purge: true

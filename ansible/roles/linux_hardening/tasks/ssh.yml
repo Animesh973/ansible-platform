@@ -1,0 +1,34 @@
+---
+- name: Ensure sshd_config.d directory exists
+  ansible.builtin.file:
+    path: /etc/ssh/sshd_config.d
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Ensure main sshd_config includes drop-in directory
+  ansible.builtin.lineinfile:
+    path: /etc/ssh/sshd_config
+    line: "Include /etc/ssh/sshd_config.d/*.conf"
+    insertbefore: BOF
+    state: present
+  register: sshd_include_changed
+
+- name: Deploy hardened SSH drop-in configuration
+  ansible.builtin.template:
+    src: sshd_hardening.conf.j2
+    dest: "{{ hardening_ssh_config_dropin }}"
+    owner: root
+    group: root
+    mode: "0600"
+    backup: true
+  register: sshd_dropin_changed
+
+- name: Validate full SSH daemon configuration before reloading
+  ansible.builtin.command: /usr/sbin/sshd -t
+  changed_when: false
+  when:
+    - not ansible_check_mode
+    - sshd_dropin_changed.changed or sshd_include_changed.changed
+  notify: Reload SSH service

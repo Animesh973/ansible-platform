@@ -1,0 +1,26 @@
+---
+- name: Gather installed systemd service facts
+  ansible.builtin.service_facts:
+
+- name: Enable and start required systemd services
+  ansible.builtin.service:
+    name: "{{ item }}"
+    enabled: true
+    state: started
+  loop: "{{ hardening_services_enabled }}"
+  when: (item ~ '.service') in ansible_facts.services or item in ansible_facts.services
+
+- name: Ensure CloudWatch Agent is enabled and running when installed
+  ansible.builtin.service:
+    name: amazon-cloudwatch-agent
+    enabled: true
+    state: started
+  when: "'amazon-cloudwatch-agent.service' in ansible_facts.services"
+
+- name: Disable and stop unnecessary systemd services
+  ansible.builtin.service:
+    name: "{{ item }}"
+    enabled: false
+    state: stopped
+  loop: "{{ hardening_services_disabled }}"
+  when: (item ~ '.service') in ansible_facts.services

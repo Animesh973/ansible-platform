@@ -125,6 +125,22 @@ module "patch_management" {
 resource "tls_private_key" "ansible" {
   algorithm = "ED25519"
 }
+resource "random_password" "bastion_ssh" {
+  length           = 20
+  special          = true
+  override_special = "!@#%^*()-_=+"
+}
+
+resource "aws_secretsmanager_secret" "bastion_ssh" {
+  name                    = "${local.deployment_name}/bastion-ssh-password"
+  description             = "SSH password for ubuntu user on ${local.deployment_name} Bastion (restricted to admin IP)"
+  recovery_window_in_days = 0
+}
+
+resource "aws_secretsmanager_secret_version" "bastion_ssh" {
+  secret_id     = aws_secretsmanager_secret.bastion_ssh.id
+  secret_string = random_password.bastion_ssh.result
+}
 
 resource "aws_key_pair" "ansible" {
   key_name   = "${local.deployment_name}-ansible-key"
@@ -331,9 +347,9 @@ module "bastion" {
   internal_alb_dns          = module.alb.internal_alb_dns_name
   grafana_private_ip        = module.monitoring.grafana_private_ip
   ansible_ssh_key_ssm_param = aws_ssm_parameter.ansible_ssh_private_key.name
-
-  key_pair_name = aws_key_pair.ansible.key_name
-  instance_type = "t3.micro"
+  bastion_ssh_secret_arn    = aws_secretsmanager_secret.bastion_ssh.arn
+  key_pair_name             = aws_key_pair.ansible.key_name
+  instance_type             = "t3.micro"
 }
 module "monitoring" {
   source = "./modules/monitoring"

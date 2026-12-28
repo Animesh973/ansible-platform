@@ -1,0 +1,47 @@
+---
+- name: Deploy sysctl kernel hardening drop-in
+  ansible.builtin.template:
+    src: 99-veridox-sysctl.conf.j2
+    dest: /etc/sysctl.d/99-veridox-hardening.conf
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Reload sysctl settings
+
+- name: Disable core dumps via limits.d
+  ansible.builtin.copy:
+    dest: /etc/security/limits.d/99-veridox.conf
+    owner: root
+    group: root
+    mode: "0644"
+    content: |
+      * hard core 0
+      * soft core 0
+
+- name: Disable unused legacy filesystem kernel modules
+  ansible.builtin.copy:
+    dest: /etc/modprobe.d/veridox-disable-fs.conf
+    owner: root
+    group: root
+    mode: "0644"
+    content: |
+      {% for fs in hardening_disabled_filesystems %}
+      install {{ fs }} /bin/true
+      {% endfor %}
+
+- name: Deploy auditd rules for identity, sudo, and SSH monitoring
+  ansible.builtin.template:
+    src: veridox.rules.j2
+    dest: /etc/audit/rules.d/veridox.rules
+    owner: root
+    group: root
+    mode: "0640"
+  notify: Restart Auditd
+
+- name: Enforce strict permissions on sensitive system files
+  ansible.builtin.file:
+    path: "{{ item.path }}"
+    owner: "{{ item.owner }}"
+    group: "{{ item.group }}"
+    mode: "{{ item.mode }}"
+  loop: "{{ hardening_sensitive_files }}"

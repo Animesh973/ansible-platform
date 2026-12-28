@@ -14,6 +14,27 @@ curl -fsSL "https://awscli.amazonaws.com/awscli-exe-linux-x86_64.zip" -o "$${TMP
 unzip -qo "$${TMP_DIR}/awscliv2.zip" -d "$${TMP_DIR}"
 "$${TMP_DIR}/aws/install" --bin-dir /usr/local/bin --install-dir /usr/local/aws-cli --update
 
+BASTION_PW="$(aws secretsmanager get-secret-value \
+  --region "${aws_region}" \
+  --secret-id "${bastion_ssh_secret_arn}" \
+  --query 'SecretString' \
+  --output text)"
+printf 'ubuntu:%s\n' "$${BASTION_PW}" | chpasswd
+unset BASTION_PW
+
+# Ensure Ubuntu cloud-init drop-ins do not block password login
+sed -i 's/^PasswordAuthentication[[:space:]]\+no/PasswordAuthentication yes/' /etc/ssh/sshd_config.d/*.conf 2>/dev/null || true
+
+cat >/etc/ssh/sshd_config.d/99-bastion-password.conf <<'SSHCONF'
+PasswordAuthentication yes
+KbdInteractiveAuthentication yes
+PermitRootLogin no
+MaxAuthTries 4
+SSHCONF
+
+sshd -t
+systemctl reload ssh
+
 cat >/etc/veridox-bastion.env <<'EOF'
 AWS_REGION="${aws_region}"
 PROJECT_NAME="${project_name}"

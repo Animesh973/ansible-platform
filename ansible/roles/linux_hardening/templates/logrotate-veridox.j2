@@ -1,0 +1,11 @@
+# Managed by Ansible (roles/linux_hardening) — do not edit manually
+{{ hardening_log_dir }}/*.log {
+    daily
+    rotate {{ hardening_logrotate_days }}
+    missingok
+    notifempty
+    compress
+    delaycompress
+    copytruncate
+    create 0640 root veridox
+}

@@ -17,7 +17,7 @@ log "Starting Grafana bootstrap (project=$${PROJECT}, env=$${ENVIRONMENT}, datas
 
 for attempt in {1..5}; do
   if apt-get -o DPkg::Lock::Timeout=120 update && \
-     apt-get -o DPkg::Lock::Timeout=120 install -y docker.io curl openssl ca-certificates; then
+     apt-get -o DPkg::Lock::Timeout=120 install -y docker.io curl openssl ca-certificates awscli; then
     break
   fi
   if [ "$${attempt}" -eq 5 ]; then
@@ -41,11 +41,20 @@ mkdir -p /opt/grafana/provisioning/datasources \
          /opt/grafana/dashboards
 cd /opt/grafana
 
-if [ ! -f /root/grafana-admin-password ]; then
-  openssl rand -hex 24 > /root/grafana-admin-password
-  chmod 600 /root/grafana-admin-password
+SSM_PW_PARAM="/veridox/$${ENVIRONMENT}/grafana/admin_password"
+GRAFANA_PASSWORD=""
+if GRAFANA_PASSWORD="$(aws ssm get-parameter --region "$${REGION}" --name "$${SSM_PW_PARAM}" --with-decryption --query 'Parameter.Value' --output text 2>/dev/null)" && [ -n "$${GRAFANA_PASSWORD}" ]; then
+  log "Loaded Grafana admin password from SSM parameter $${SSM_PW_PARAM}"
+else
+  log "SSM parameter $${SSM_PW_PARAM} not available; falling back to local password file."
+  if [ ! -f /root/grafana-admin-password ]; then
+    openssl rand -hex 24 > /root/grafana-admin-password
+    chmod 600 /root/grafana-admin-password
+  fi
+  GRAFANA_PASSWORD="$(cat /root/grafana-admin-password)"
 fi
-GRAFANA_PASSWORD="$(cat /root/grafana-admin-password)"
+printf '%s\n' "$${GRAFANA_PASSWORD}" > /root/grafana-admin-password
+chmod 600 /root/grafana-admin-password
 
 cat > .env <<EOF
 GRAFANA_ADMIN_USER=admin
@@ -286,6 +295,7 @@ fi
 
 for attempt in $(seq 1 30); do
   if curl -fsS http://127.0.0.1:3000/api/health >/dev/null 2>&1; then
+    docker exec grafana grafana cli admin reset-admin-password "$${GRAFANA_PASSWORD}" >/dev/null 2>&1 || true
     log "Grafana is READY on port 3000 with CloudWatch datasource (attempt $${attempt})"
     exit 0
   fi

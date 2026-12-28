@@ -7,3 +7,6 @@ grafana_health_url: "http://127.0.0.1:3000/api/health"
 grafana_admin_user: admin
 grafana_admin_password: ""
 cloudwatch_namespace: Veridox/EC2
+grafana_packages:
+  - docker-compose-v2
+  - awscli

@@ -1,0 +1,53 @@
+---
+- name: Set UFW default incoming policy to deny
+  ansible.builtin.command: ufw default deny incoming
+  register: ufw_def_in
+  changed_when: "'changed' in ufw_def_in.stdout"
+  when:
+    - hardening_ufw_enabled
+    - not ansible_check_mode
+
+- name: Set UFW default outgoing policy to allow
+  ansible.builtin.command: ufw default allow outgoing
+  register: ufw_def_out
+  changed_when: "'changed' in ufw_def_out.stdout"
+  when:
+    - hardening_ufw_enabled
+    - not ansible_check_mode
+
+- name: Allow required TCP ports in UFW BEFORE enabling firewall
+  ansible.builtin.command: >-
+    ufw allow from {{ item.from }} to any port {{ item.port }} proto {{ item.proto }} comment '{{ item.comment }}'
+  loop: "{{ hardening_ufw_allowed_ports }}"
+  register: ufw_rule_res
+  changed_when: "'Rule added' in ufw_rule_res.stdout"
+  when:
+    - hardening_ufw_enabled
+    - (item.port | string | length) > 0
+    - not ansible_check_mode
+
+- name: Check current UFW status
+  ansible.builtin.command: ufw status
+  register: ufw_status
+  changed_when: false
+  failed_when: false
+  when:
+    - hardening_ufw_enabled
+    - not ansible_check_mode
+
+- name: Enable UFW firewall
+  ansible.builtin.command: ufw --force enable
+  when:
+    - hardening_ufw_enabled
+    - not ansible_check_mode
+    - "'Status: active' not in (ufw_status.stdout | default(''))"
+  changed_when: true
+
+- name: Deploy Fail2ban jail.local configuration
+  ansible.builtin.template:
+    src: jail.local.j2
+    dest: /etc/fail2ban/jail.local
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Restart Fail2ban

@@ -1,4 +1,24 @@
 ---
+- name: Install frontend base packages
+  ansible.builtin.apt:
+    name: "{{ frontend_packages }}"
+    state: present
+    update_cache: true
+    cache_valid_time: 3600
+
+- name: Check installed Node.js version
+  ansible.builtin.command: node -v
+  register: node_check
+  changed_when: false
+  failed_when: false
+
+- name: Install Node.js 22.x from NodeSource
+  when: node_check.rc != 0 or not node_check.stdout.startswith('v' ~ frontend_node_major_version ~ '.')
+  ansible.builtin.shell: |
+    curl -fsSL https://deb.nodesource.com/setup_{{ frontend_node_major_version }}.x | bash -
+    apt-get install -y nodejs
+  changed_when: true
+
 - name: Ensure frontend Docker network exists
   community.docker.docker_network:
     name: "{{ docker_network_name }}"

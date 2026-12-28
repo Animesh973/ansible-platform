@@ -1,0 +1,37 @@
+---
+- name: Compute target hostname from project, role, and EC2 instance ID
+  ansible.builtin.set_fact:
+    target_hostname: >-
+      {{ project_name }}-{{ service_name | default('grafana') }}-{{
+      (ec2_instance_id | default(ansible_facts['hostname'])) | regex_replace('^i-', '') | truncate(12, True, '')
+      }}
+  when: hardening_set_hostname
+
+- name: Set system hostname
+  ansible.builtin.hostname:
+    name: "{{ target_hostname }}"
+  when: hardening_set_hostname
+
+- name: Ensure /etc/hosts maps 127.0.1.1 to the system hostname
+  ansible.builtin.lineinfile:
+    path: /etc/hosts
+    regexp: '^127\.0\.1\.1\s+'
+    line: "127.0.1.1 {{ target_hostname }}"
+    state: present
+  when: hardening_set_hostname
+
+- name: Check current system timezone
+  ansible.builtin.command: timedatectl show -p Timezone --value
+  register: current_tz
+  changed_when: false
+
+- name: Set system timezone
+  ansible.builtin.command: "timedatectl set-timezone {{ hardening_timezone }}"
+  when: current_tz.stdout != hardening_timezone
+  changed_when: true
+
+- name: Ensure Chrony NTP service is enabled and running
+  ansible.builtin.service:
+    name: chrony
+    enabled: true
+    state: started

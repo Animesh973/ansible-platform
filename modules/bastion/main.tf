@@ -50,6 +50,7 @@ resource "aws_instance" "bastion" {
       internal_alb_dns          = var.internal_alb_dns
       grafana_private_ip        = var.grafana_private_ip
       ansible_ssh_key_ssm_param = var.ansible_ssh_key_ssm_param
+      bastion_ssh_secret_arn    = var.bastion_ssh_secret_arn
     }
   )
 
