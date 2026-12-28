@@ -73,6 +73,11 @@ variable "internal_alb_dns" {
   type        = string
 }
 
+variable "ansible_ssh_key_ssm_param" {
+  description = "SSM SecureString parameter name storing the Terraform-managed shared SSH private key"
+  type        = string
+}
+
 variable "grafana_private_ip" {
   description = "Private IP address of the Grafana EC2 instance for Nginx reverse proxy"
   type        = string

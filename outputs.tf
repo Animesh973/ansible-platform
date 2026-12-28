@@ -168,7 +168,22 @@ output "bastion_private_ip" {
 
 output "bastion_switch_service_hint" {
   description = "Example command to inspect or switch between frontend and backend instances from Bastion"
-  value       = "ssh -A -i <key>.pem ubuntu@${module.bastion.bastion_public_ip}  # then run: switch-service status | connect frontend|backend | swap-ip"
+  value       = "ssh -A -i veridox-ansible.pem ubuntu@${module.bastion.bastion_public_ip}  # then run: switch-service status | connect frontend|backend | swap-ip"
+}
+
+output "ansible_ssh_key_pair_name" {
+  description = "Terraform-managed EC2 key pair name shared by Bastion, Frontend, Backend, and Grafana"
+  value       = aws_key_pair.ansible.key_name
+}
+
+output "ansible_ssh_key_ssm_param" {
+  description = "SSM SecureString parameter holding the shared SSH private key"
+  value       = aws_ssm_parameter.ansible_ssh_private_key.name
+}
+
+output "ansible_ssh_key_fetch_hint" {
+  description = "One-time command to download the shared SSH private key locally for SSH into Bastion"
+  value       = "aws ssm get-parameter --region ${var.aws_region} --name ${aws_ssm_parameter.ansible_ssh_private_key.name} --with-decryption --query Parameter.Value --output text > veridox-ansible.pem"
 }
 
 # --------------------------------------------------
