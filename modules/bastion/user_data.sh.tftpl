@@ -26,8 +26,9 @@ unset BASTION_PW
 sed -i 's/^PasswordAuthentication[[:space:]]\+no/PasswordAuthentication yes/' /etc/ssh/sshd_config.d/*.conf 2>/dev/null || true
 
 cat >/etc/ssh/sshd_config.d/99-bastion-password.conf <<'SSHCONF'
-PasswordAuthentication yes
-KbdInteractiveAuthentication yes
+PubkeyAuthentication yes
+PasswordAuthentication no
+KbdInteractiveAuthentication no
 PermitRootLogin no
 MaxAuthTries 4
 SSHCONF
