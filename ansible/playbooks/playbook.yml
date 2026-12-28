@@ -1,8 +1,4 @@
 ---
-# Master orchestration playbook for Veridox three-tier AWS platform.
-# Strict execution order per host: pre_tasks -> meta dependencies -> roles -> handlers -> post_tasks
-# Cross-tier order: common -> backend (rolling) -> frontend (rolling) -> grafana -> verify
-
 - name: Phase 1 — Base configuration on all EC2 nodes
   hosts: all
   gather_facts: true
@@ -29,6 +25,7 @@
       tags: [always]
   roles:
     - role: common
+    - role: linux_hardening
   post_tasks:
     - name: Flush pending base handlers before application rollout
       ansible.builtin.meta: flush_handlers

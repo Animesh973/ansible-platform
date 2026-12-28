@@ -1,0 +1,16 @@
+---
+# Standalone playbook for Task 2: Automated Linux Server Provisioning and Hardening
+# Usage (dry-run first):
+#   ./scripts/run-with-report.sh dev playbooks/hardening.yml --check --diff
+# Apply live:
+#   ./scripts/run-with-report.sh dev playbooks/hardening.yml
+
+- name: Provision and harden Veridox Linux servers
+  hosts: all
+  become: true
+  gather_facts: true
+  roles:
+    - role: linux_hardening
+  post_tasks:
+    - name: Flush pending hardening handlers
+      ansible.builtin.meta: flush_handlers

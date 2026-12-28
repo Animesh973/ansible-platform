@@ -1,0 +1,43 @@
+---
+- name: Deploy Veridox logrotate configuration
+  ansible.builtin.template:
+    src: logrotate-veridox.j2
+    dest: /etc/logrotate.d/veridox
+    owner: root
+    group: root
+    mode: "0644"
+
+- name: Ensure systemd-journald drop-in directory exists
+  ansible.builtin.file:
+    path: /etc/systemd/journald.conf.d
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Cap systemd-journald disk usage and retention
+  ansible.builtin.copy:
+    dest: /etc/systemd/journald.conf.d/99-veridox.conf
+    owner: root
+    group: root
+    mode: "0644"
+    content: |
+      [Journal]
+      SystemMaxUse={{ hardening_journald_max_use }}
+      MaxRetentionSec={{ hardening_journald_max_retention }}
+  notify: Restart Journald
+
+- name: Deploy weekly safe system cleanup script
+  ansible.builtin.copy:
+    dest: /etc/cron.weekly/veridox-cleanup
+    owner: root
+    group: root
+    mode: "0755"
+    content: |
+      #!/usr/bin/env bash
+      set -euo pipefail
+      apt-get autoclean -y >/dev/null 2>&1 || true
+      find /tmp -type f -atime +{{ hardening_cleanup_tmp_age_days }} -delete 2>/dev/null || true
+      if command -v docker >/dev/null 2>&1; then
+        docker image prune -af --filter "until={{ hardening_docker_prune_until }}" >/dev/null 2>&1 || true
+      fi

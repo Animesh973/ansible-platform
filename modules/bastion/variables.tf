@@ -82,3 +82,7 @@ variable "grafana_private_ip" {
   description = "Private IP address of the Grafana EC2 instance for Nginx reverse proxy"
   type        = string
 }
+variable "bastion_ssh_secret_arn" {
+  description = "Secrets Manager ARN storing the Bastion ubuntu SSH password"
+  type        = string
+}

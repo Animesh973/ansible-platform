@@ -265,7 +265,15 @@ resource "aws_iam_role_policy" "bastion_ops" {
           "kms:Decrypt"
         ]
         Resource = "*"
-      }
+      },
+      {
+        Sid    = "ReadBastionSshPassword"
+        Effect = "Allow"
+        Action = [
+          "secretsmanager:GetSecretValue"
+        ]
+        Resource = "arn:aws:secretsmanager:${data.aws_region.current.region}:${data.aws_caller_identity.current.account_id}:secret:${var.project_name}/bastion-ssh-password-*"
+      },
     ]
   })
 }
@@ -371,6 +379,22 @@ resource "aws_iam_role_policy" "grafana_cloudwatch_read" {
           "ec2:DescribeTags",
           "tag:GetResources",
           "oam:ListSinks"
+        ]
+        Resource = "*"
+      },
+      {
+        Sid    = "AllowGrafanaReadAdminPassword"
+        Effect = "Allow"
+        Action = [
+          "ssm:GetParameter"
+        ]
+        Resource = "arn:aws:ssm:${data.aws_region.current.region}:${data.aws_caller_identity.current.account_id}:parameter/veridox/${var.environment}/grafana/admin_password"
+      },
+      {
+        Sid    = "AllowGrafanaDecryptAdminPassword"
+        Effect = "Allow"
+        Action = [
+          "kms:Decrypt"
         ]
         Resource = "*"
       }

@@ -1,0 +1,17 @@
+# Managed by Ansible (roles/linux_hardening) — do not edit manually
+# Monitor identity and privilege configuration changes
+-w /etc/passwd -p wa -k identity
+-w /etc/group -p wa -k identity
+-w /etc/shadow -p wa -k identity
+-w /etc/gshadow -p wa -k identity
+-w /etc/sudoers -p wa -k scope
+-w /etc/sudoers.d/ -p wa -k scope
+
+# Monitor SSH daemon configuration changes
+-w /etc/ssh/sshd_config -p wa -k sshd_config
+-w /etc/ssh/sshd_config.d/ -p wa -k sshd_config
+
+# Monitor privileged execution and login events
+-w /var/log/auth.log -p wa -k auth_log
+-w /var/log/faillog -p wa -k logins
+-w /var/log/lastlog -p wa -k logins

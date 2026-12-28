@@ -1,0 +1,10 @@
+---
+- name: Deploy least-privilege sudoers drop-in files
+  ansible.builtin.template:
+    src: sudo_roles.j2
+    dest: "/etc/sudoers.d/{{ item.name }}"
+    owner: root
+    group: root
+    mode: "0440"
+    validate: "visudo -cf %s"
+  loop: "{{ hardening_sudo_policies }}"

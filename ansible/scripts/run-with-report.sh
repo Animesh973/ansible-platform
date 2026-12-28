@@ -1,12 +1,6 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# Runs an Ansible playbook with per-run execution logs, JUnit XML reports, and a text summary.
-# Usage:
-#   ./scripts/run-with-report.sh <dev|prod> <playbook> [extra ansible-playbook args...]
-# Example:
-#   ./scripts/run-with-report.sh dev playbooks/site.yml --check --diff
-
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ANSIBLE_DIR="$(cd "${SCRIPT_DIR}/.." && pwd)"
 

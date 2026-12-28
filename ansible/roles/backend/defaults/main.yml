@@ -1,6 +1,7 @@
 ---
 service_name: backend
 container_name: veridox-backend
+java_package: openjdk-17-jdk
 service_port: 8081
 health_url: "http://127.0.0.1:8081/actuator/health"
 health_retries: 36

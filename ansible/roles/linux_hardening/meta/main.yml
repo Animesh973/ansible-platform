@@ -1,0 +1,14 @@
+---
+allow_duplicates: false
+galaxy_info:
+  role_name: linux_hardening
+  description: Automated Linux server provisioning, baseline configuration, and security hardening for Veridox EC2 nodes.
+  min_ansible_version: "2.15"
+  platforms:
+    - name: Ubuntu
+      versions:
+        - jammy
+        - noble
+dependencies:
+  - role: common
+    tags: [common]

@@ -1,0 +1,198 @@
+---
+# 1. Linux users & groups
+hardening_managed_groups:
+  - name: opsadmin
+    state: present
+  - name: veridox
+    state: present
+
+hardening_managed_users:
+  - name: opsadmin
+    group: opsadmin
+    groups: [sudo]
+    shell: /bin/bash
+    comment: "Veridox Operations Admin (key-only)"
+    create_home: true
+    password_lock: true
+    # Optional: override in group_vars with real public key(s)
+    ssh_authorized_keys: []
+  - name: veridox
+    group: veridox
+    groups: []
+    shell: /usr/sbin/nologin
+    comment: "Veridox Application Service Account"
+    create_home: false
+    system: true
+    password_lock: true
+    ssh_authorized_keys: []
+
+hardening_keep_users:
+  - ubuntu
+  - opsadmin
+
+# 2. Sudo privilege management
+hardening_sudo_policies:
+  - name: 90-opsadmin
+    target: "%opsadmin"
+    commands:
+      - "/usr/bin/systemctl status *"
+      - "/usr/bin/systemctl restart docker"
+      - "/usr/bin/systemctl restart amazon-cloudwatch-agent"
+      - "/usr/bin/journalctl *"
+      - "/usr/bin/docker ps*"
+      - "/usr/bin/docker logs*"
+      - "/usr/sbin/ufw status*"
+    nopasswd: true
+
+# 3. SSH security & authentication
+hardening_ssh_port: 22
+hardening_ssh_permit_root_login: "no"
+hardening_ssh_password_auth: "no"
+hardening_ssh_kbd_interactive_auth: "no"
+hardening_ssh_max_auth_tries: 4
+hardening_ssh_max_sessions: 4
+hardening_ssh_client_alive_interval: 300
+hardening_ssh_client_alive_count_max: 2
+hardening_ssh_allow_users: "{{ hardening_keep_users }}"
+hardening_ssh_config_dropin: /etc/ssh/sshd_config.d/99-veridox-hardening.conf
+
+# 4. System packages & dependencies
+hardening_packages_present:
+  - ufw
+  - fail2ban
+  - auditd
+  - audispd-plugins
+  - unattended-upgrades
+  - apt-listchanges
+  - logrotate
+  - chrony
+  - htop
+  - ncdu
+  - sysstat
+  - apparmor-utils
+
+hardening_packages_absent:
+  - telnet
+  - rsh-client
+  - nis
+  - talk
+
+# 5. Hostname & timezone
+hardening_set_hostname: true
+hardening_timezone: UTC
+
+# 6. Disk, filesystem & storage management
+hardening_min_root_free_mb: 1024
+hardening_enable_swap: true
+hardening_swap_file_path: /swapfile
+hardening_swap_size_mb: 1024
+hardening_swappiness: 10
+hardening_log_dir: /var/log/veridox
+hardening_app_dirs:
+  - path: /var/log/veridox
+    owner: root
+    group: veridox
+    mode: "0750"
+  - path: /opt/veridox
+    owner: root
+    group: veridox
+    mode: "0755"
+
+# 7. Systemd service management
+hardening_services_enabled:
+  - ssh
+  - docker
+  - cron
+  - chrony
+  - fail2ban
+  - auditd
+  - unattended-upgrades
+
+hardening_services_disabled:
+  - cups
+  - avahi-daemon
+  - bluetooth
+  - rpcbind
+
+# 8. Firewall (UFW) & Fail2ban
+hardening_vpc_cidr: "10.0.0.0/16"
+hardening_ufw_enabled: true
+hardening_ufw_allowed_ports:
+  - port: "{{ hardening_ssh_port }}"
+    proto: tcp
+    from: "{{ hardening_vpc_cidr }}"
+    comment: "SSH from VPC / Bastion"
+  - port: "{{ service_port | default(grafana_port | default('')) }}"
+    proto: tcp
+    from: "{{ hardening_vpc_cidr }}"
+    comment: "Application/Monitoring port from VPC / ALB"
+
+hardening_fail2ban_bantime: "1h"
+hardening_fail2ban_findtime: "10m"
+hardening_fail2ban_maxretry: 5
+
+# 9. Automated system updates & patch management
+hardening_auto_updates_enabled: true
+hardening_auto_reboot: false
+hardening_auto_reboot_time: "03:00"
+hardening_remove_unused_kernel_packages: true
+hardening_remove_unused_dependencies: true
+
+# 10. Log rotation & system cleanup
+hardening_logrotate_days: 14
+hardening_journald_max_use: "500M"
+hardening_journald_max_retention: "14day"
+hardening_cleanup_tmp_age_days: 7
+hardening_docker_prune_until: "168h"
+
+# 11. Linux kernel / file / auditd hardening
+hardening_sysctl_settings:
+  net.ipv4.conf.all.accept_redirects: 0
+  net.ipv4.conf.default.accept_redirects: 0
+  net.ipv4.conf.all.send_redirects: 0
+  net.ipv4.conf.default.send_redirects: 0
+  net.ipv4.conf.all.accept_source_route: 0
+  net.ipv4.conf.default.accept_source_route: 0
+  net.ipv4.conf.all.rp_filter: 1
+  net.ipv4.conf.default.rp_filter: 1
+  net.ipv4.icmp_echo_ignore_broadcasts: 1
+  net.ipv4.icmp_ignore_bogus_error_responses: 1
+  net.ipv4.tcp_syncookies: 1
+  net.ipv4.conf.all.log_martians: 1
+  net.ipv4.conf.default.log_martians: 1
+  net.ipv6.conf.all.accept_redirects: 0
+  net.ipv6.conf.default.accept_redirects: 0
+  kernel.kptr_restrict: 2
+  kernel.dmesg_restrict: 1
+  kernel.yama.ptrace_scope: 1
+  fs.suid_dumpable: 0
+
+hardening_disabled_filesystems:
+  - cramfs
+  - freevxfs
+  - jffs2
+  - hfs
+  - hfsplus
+  - udf
+
+hardening_sensitive_files:
+  - path: /etc/passwd
+    owner: root
+    group: root
+    mode: "0644"
+  - path: /etc/group
+    owner: root
+    group: root
+    mode: "0644"
+  - path: /etc/shadow
+    owner: root
+    group: shadow
+    mode: "0640"
+  - path: /etc/gshadow
+    owner: root
+    group: shadow
+    mode: "0640"
+  - path: /etc/ssh/sshd_config
+    owner: root
+    group: root
+    mode: "0600"

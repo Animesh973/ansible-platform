@@ -1,0 +1,2 @@
+# Managed by Ansible (roles/linux_hardening) — do not edit manually
+{{ item.target }} ALL=(ALL) {% if item.nopasswd | default(false) %}NOPASSWD: {% endif %}{{ item.commands | join(', ') }}

@@ -60,16 +60,25 @@
 - name: Ensure Amazon CloudWatch Agent is installed
   when: cloudwatch_log_group | length > 0
   block:
+    - name: Check whether CloudWatch Agent is already installed
+      ansible.builtin.stat:
+        path: /opt/aws/amazon-cloudwatch-agent/bin/amazon-cloudwatch-agent
+      register: cw_agent_stat
+
     - name: Download CloudWatch Agent package
       ansible.builtin.get_url:
         url: "{{ cloudwatch_agent_deb_url }}"
         dest: /tmp/amazon-cloudwatch-agent.deb
         mode: "0644"
+      when: not cw_agent_stat.stat.exists
 
     - name: Install CloudWatch Agent package
       ansible.builtin.apt:
         deb: /tmp/amazon-cloudwatch-agent.deb
         state: present
+      when:
+        - not cw_agent_stat.stat.exists
+        - not ansible_check_mode
 
     - name: Ensure CloudWatch Agent config directory exists
       ansible.builtin.file:

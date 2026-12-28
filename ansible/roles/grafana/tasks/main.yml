@@ -1,4 +1,11 @@
 ---
+- name: Install Grafana host packages
+  ansible.builtin.apt:
+    name: "{{ grafana_packages }}"
+    state: present
+    update_cache: true
+    cache_valid_time: 3600
+
 - name: Ensure Grafana provisioning and dashboard directories exist
   ansible.builtin.file:
     path: "{{ item }}"
