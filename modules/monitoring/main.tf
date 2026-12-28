@@ -69,6 +69,7 @@ data "aws_ami" "ubuntu" {
 resource "aws_instance" "grafana" {
   ami                    = data.aws_ami.ubuntu.id
   instance_type          = var.grafana_instance_type
+  key_name               = var.key_pair_name
   subnet_id              = length(var.private_subnet_ids) > 1 ? var.private_subnet_ids[1] : var.private_subnet_ids[0]
   vpc_security_group_ids = [var.grafana_sg_id]
 

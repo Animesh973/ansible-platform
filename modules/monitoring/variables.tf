@@ -41,6 +41,11 @@ variable "grafana_instance_type" {
   default     = "t3.micro"
 }
 
+variable "key_pair_name" {
+  description = "EC2 key pair name attached to the Grafana instance for SSH/Ansible access"
+  type        = string
+}
+
 variable "frontend_log_group" {
   description = "CloudWatch Log Group name for frontend logs"
   type        = string

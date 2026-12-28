@@ -40,15 +40,16 @@ resource "aws_instance" "bastion" {
   user_data = templatefile(
     "${path.module}/user_data.sh.tftpl",
     {
-      aws_region         = var.aws_region
-      project_name       = var.project_name
-      environment        = var.environment
-      frontend_tg_arn    = var.frontend_tg_arn
-      backend_tg_arn     = var.backend_tg_arn
-      frontend_asg_name  = var.frontend_asg_name
-      backend_asg_name   = var.backend_asg_name
-      internal_alb_dns   = var.internal_alb_dns
-      grafana_private_ip = var.grafana_private_ip
+      aws_region                = var.aws_region
+      project_name              = var.project_name
+      environment               = var.environment
+      frontend_tg_arn           = var.frontend_tg_arn
+      backend_tg_arn            = var.backend_tg_arn
+      frontend_asg_name         = var.frontend_asg_name
+      backend_asg_name          = var.backend_asg_name
+      internal_alb_dns          = var.internal_alb_dns
+      grafana_private_ip        = var.grafana_private_ip
+      ansible_ssh_key_ssm_param = var.ansible_ssh_key_ssm_param
     }
   )
 

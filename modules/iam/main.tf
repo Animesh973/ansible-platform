@@ -249,6 +249,22 @@ resource "aws_iam_role_policy" "bastion_ops" {
           "ec2:UnassignPrivateIpAddresses"
         ]
         Resource = "*"
+      },
+      {
+        Sid    = "ReadAnsibleSharedSshKey"
+        Effect = "Allow"
+        Action = [
+          "ssm:GetParameter"
+        ]
+        Resource = "arn:aws:ssm:${data.aws_region.current.region}:${data.aws_caller_identity.current.account_id}:parameter/veridox/${var.environment}/ansible/ssh_private_key"
+      },
+      {
+        Sid    = "DecryptAnsibleSharedSshKey"
+        Effect = "Allow"
+        Action = [
+          "kms:Decrypt"
+        ]
+        Resource = "*"
       }
     ]
   })

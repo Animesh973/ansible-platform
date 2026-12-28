@@ -119,9 +119,43 @@ module "patch_management" {
   environment  = var.environment
   project_name = local.deployment_name
 }
+# --------------------------------------------------
+# TERRAFORM-MANAGED SHARED SSH KEY PAIR (ALL EC2 INSTANCES + ANSIBLE)
+# --------------------------------------------------
+resource "tls_private_key" "ansible" {
+  algorithm = "ED25519"
+}
+
+resource "aws_key_pair" "ansible" {
+  key_name   = "${local.deployment_name}-ansible-key"
+  public_key = trimspace(tls_private_key.ansible.public_key_openssh)
+
+  tags = {
+    Name        = "${local.deployment_name}-ansible-key"
+    Project     = local.deployment_name
+    Environment = var.environment
+    ManagedBy   = "Terraform"
+  }
+}
+
+resource "aws_ssm_parameter" "ansible_ssh_private_key" {
+  name        = "/veridox/${var.environment}/ansible/ssh_private_key"
+  description = "Terraform-managed ED25519 SSH private key shared across all EC2 instances and Ansible control node"
+  type        = "SecureString"
+  value       = tls_private_key.ansible.private_key_openssh
+  overwrite   = true
+
+  tags = {
+    Name        = "${local.deployment_name}-ansible-ssh-key"
+    Project     = local.deployment_name
+    Environment = var.environment
+    ManagedBy   = "Terraform"
+  }
+}
+
 module "frontend_asg" {
   source               = "./modules/ec2-asg"
-  key_pair_name        = var.key_pair_name
+  key_pair_name        = aws_key_pair.ansible.key_name
   project_name         = local.deployment_name
   aws_region           = var.aws_region
   environment          = var.environment
@@ -157,7 +191,7 @@ module "backend_asg" {
   environment        = var.environment
   service            = "backend"
   backend_upstream   = ""
-  key_pair_name      = var.key_pair_name
+  key_pair_name      = aws_key_pair.ansible.key_name
   private_subnet_ids = module.vpc.private_subnet_ids
   ec2_sg_id          = module.security.backend_ec2_sg_id
 
@@ -282,22 +316,23 @@ module "s3" {
 module "bastion" {
   source = "./modules/bastion"
 
-  project_name          = local.deployment_name
-  environment           = var.environment
-  aws_region            = var.aws_region
-  ssh_allowed_cidr      = var.ssh_allowed_cidr
-  vpc_id                = module.vpc.vpc_id
-  public_subnet_id      = module.vpc.public_subnet_ids[0]
-  bastion_sg_id         = module.security.bastion_sg_id
-  instance_profile_name = module.iam.bastion_instance_profile_name
-  frontend_tg_arn       = module.alb.frontend_target_group_arn
-  backend_tg_arn        = module.alb.backend_target_group_arn
-  frontend_asg_name     = module.frontend_asg.autoscaling_group_name
-  backend_asg_name      = module.backend_asg.autoscaling_group_name
-  internal_alb_dns      = module.alb.internal_alb_dns_name
-  grafana_private_ip    = module.monitoring.grafana_private_ip
+  project_name              = local.deployment_name
+  environment               = var.environment
+  aws_region                = var.aws_region
+  ssh_allowed_cidr          = var.ssh_allowed_cidr
+  vpc_id                    = module.vpc.vpc_id
+  public_subnet_id          = module.vpc.public_subnet_ids[0]
+  bastion_sg_id             = module.security.bastion_sg_id
+  instance_profile_name     = module.iam.bastion_instance_profile_name
+  frontend_tg_arn           = module.alb.frontend_target_group_arn
+  backend_tg_arn            = module.alb.backend_target_group_arn
+  frontend_asg_name         = module.frontend_asg.autoscaling_group_name
+  backend_asg_name          = module.backend_asg.autoscaling_group_name
+  internal_alb_dns          = module.alb.internal_alb_dns_name
+  grafana_private_ip        = module.monitoring.grafana_private_ip
+  ansible_ssh_key_ssm_param = aws_ssm_parameter.ansible_ssh_private_key.name
 
-  key_pair_name = var.key_pair_name
+  key_pair_name = aws_key_pair.ansible.key_name
   instance_type = "t3.micro"
 }
 module "monitoring" {
@@ -309,6 +344,7 @@ module "monitoring" {
   private_subnet_ids    = module.vpc.private_subnet_ids
   grafana_sg_id         = module.security.grafana_ec2_sg_id
   instance_profile_name = module.iam.monitoring_instance_profile_name
+  key_pair_name         = aws_key_pair.ansible.key_name
 
   frontend_log_group     = aws_cloudwatch_log_group.frontend.name
   backend_log_group      = aws_cloudwatch_log_group.backend.name

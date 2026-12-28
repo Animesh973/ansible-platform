@@ -24,8 +24,22 @@ FRONTEND_ASG_NAME="${frontend_asg_name}"
 BACKEND_ASG_NAME="${backend_asg_name}"
 INTERNAL_ALB_DNS="${internal_alb_dns}"
 GRAFANA_PRIVATE_IP="${grafana_private_ip}"
+ANSIBLE_SSH_KEY_SSM_PARAM="${ansible_ssh_key_ssm_param}"
 EOF
 chmod 0644 /etc/veridox-bastion.env
+
+# Fetch Terraform-managed shared SSH private key from SSM Parameter Store (no manual scp needed)
+install -d -m 700 -o ubuntu -g ubuntu /home/ubuntu/.ssh
+aws ssm get-parameter \
+  --region "${aws_region}" \
+  --name "${ansible_ssh_key_ssm_param}" \
+  --with-decryption \
+  --query "Parameter.Value" \
+  --output text > /home/ubuntu/.ssh/veridox-ansible.pem
+# Ensure trailing newline for OpenSSH compatibility
+printf '\n' >> /home/ubuntu/.ssh/veridox-ansible.pem
+chown ubuntu:ubuntu /home/ubuntu/.ssh/veridox-ansible.pem
+chmod 600 /home/ubuntu/.ssh/veridox-ansible.pem
 
 # Configure Nginx reverse proxy to expose private Grafana UI on port 3000
 cat >/etc/nginx/sites-available/grafana <<'NGINX_CONF'
