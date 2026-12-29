@@ -1,10 +1,4 @@
 ---
-# Standalone playbook for Task 2: Automated Linux Server Provisioning and Hardening
-# Usage (dry-run first):
-#   ./scripts/run-with-report.sh dev playbooks/hardening.yml --check --diff
-# Apply live:
-#   ./scripts/run-with-report.sh dev playbooks/hardening.yml
-
 - name: Provision and harden Veridox Linux servers
   hosts: all
   become: true
@@ -14,3 +8,13 @@
   post_tasks:
     - name: Flush pending hardening handlers
       ansible.builtin.meta: flush_handlers
+
+    - name: Run custom Linux hardening compliance audit
+      veridox_hardening_audit:
+        min_score: 90
+        fail_on_non_compliant: false
+      register: audit_result
+
+    - name: Print compliance scorecard
+      ansible.builtin.debug:
+        msg: "Score={{ audit_result.score_percent }}% ({{ audit_result.passed_count }}/{{ audit_result.total_checks }}) | Failed={{ audit_result.failed_checks }}"

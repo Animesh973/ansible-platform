@@ -49,7 +49,7 @@ hardening_ssh_port: 22
 hardening_ssh_permit_root_login: "no"
 hardening_ssh_password_auth: "yes"
 hardening_ssh_kbd_interactive_auth: "yes"
-hardening_ssh_max_auth_tries: 4
+hardening_ssh_max_auth_tries: 4 
 hardening_ssh_max_sessions: 4
 hardening_ssh_client_alive_interval: 300
 hardening_ssh_client_alive_count_max: 2
