@@ -1,0 +1,31 @@
+---
+# Infra validation thresholds (Item 2)
+aws_expected_distributions:
+  - Ubuntu
+aws_expected_releases:
+  - jammy
+  - noble
+aws_expected_arch: x86_64
+aws_min_vcpus: 1
+aws_min_mem_mb: 512
+aws_min_root_free_mb: 1024
+
+# SSM Agent installation fallback (Item 3)
+aws_ssm_agent_deb_url: "https://s3.{{ aws_region }}.amazonaws.com/amazon-ssm-{{ aws_region }}/latest/debian_amd64/amazon-ssm-agent.deb"
+
+# Tag-based configuration (Item 5)
+aws_required_tags:
+  - Project
+  - Environment
+  - Role
+aws_host_profile_path: /etc/veridox-host-profile.env
+
+# AWS API endpoints checked for readiness (Items 1 & 3)
+aws_required_https_endpoints:
+  - "ssm.{{ aws_region }}.amazonaws.com"
+  - "monitoring.{{ aws_region }}.amazonaws.com"
+  - "logs.{{ aws_region }}.amazonaws.com"
+
+# Role-based listening port & health URL (Item 1 & Item 4)
+aws_check_port: "{{ service_port | default(grafana_port | default(0)) }}"
+aws_health_url: "{{ health_url | default(grafana_health_url | default('')) }}"

@@ -1,0 +1,10 @@
+---
+- name: Configure Docker Engine and container runtime
+  hosts: all
+  become: true
+  gather_facts: true
+  roles:
+    - role: docker_runtime
+  post_tasks:
+    - name: Flush pending Docker handlers
+      ansible.builtin.meta: flush_handlers

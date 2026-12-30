@@ -1,0 +1,17 @@
+---
+- name: Determine current host role for volume management
+  ansible.builtin.set_fact:
+    docker_host_role: "{{ (ec2_tags['Role'] | default(service_name | default('app'))) | lower }}"
+
+- name: Ensure managed Docker named volumes exist for host role
+  community.docker.docker_volume:
+    name: "{{ item.name }}"
+    driver: "{{ item.driver | default('local') }}"
+    state: present
+    labels:
+      managed_by: ansible
+      environment: "{{ env_name | default('dev') }}"
+  loop: "{{ docker_managed_volumes }}"
+  when:
+    - not ansible_check_mode
+    - docker_host_role in (item.roles | default([]))

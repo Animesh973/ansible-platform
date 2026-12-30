@@ -1,0 +1,27 @@
+---
+- name: Enforce strict permissions on Docker socket
+  ansible.builtin.file:
+    path: /var/run/docker.sock
+    owner: root
+    group: docker
+    mode: "0660"
+  when: not ansible_check_mode
+
+- name: Enforce strict permissions on daemon.json
+  ansible.builtin.file:
+    path: "{{ docker_daemon_config_path }}"
+    owner: root
+    group: root
+    mode: "0600"
+  when: not ansible_check_mode
+
+- name: Verify Docker Live Restore is enabled
+  ansible.builtin.command: "docker info --format '{% raw %}{{.LiveRestoreEnabled}}{% endraw %}'"
+  register: docker_live_restore_check
+  changed_when: false
+  failed_when: false
+  when: not ansible_check_mode
+
+- name: Report Docker security posture
+  ansible.builtin.debug:
+    msg: "Docker LiveRestore={{ docker_live_restore_check.stdout | default('check-mode') }} on {{ inventory_hostname }}"

@@ -1,0 +1,14 @@
+---
+allow_duplicates: false
+galaxy_info:
+  role_name: docker_runtime
+  description: Automated Docker Engine, daemon hardening, Compose, networks, volumes, resource limits, and cleanup.
+  min_ansible_version: "2.15"
+  platforms:
+    - name: Ubuntu
+      versions:
+        - jammy
+        - noble
+dependencies:
+  - role: common
+    tags: [common]

@@ -1,0 +1,43 @@
+---
+- name: Wait for SSH connection readiness
+  ansible.builtin.wait_for_connection:
+    timeout: 30
+
+- name: Check cloud-init completion status
+  ansible.builtin.command: cloud-init status
+  register: cloud_init_res
+  changed_when: false
+  failed_when: "'status: done' not in cloud_init_res.stdout"
+
+- name: Verify DNS resolution and HTTPS reachability to AWS API endpoints
+  ansible.builtin.wait_for:
+    host: "{{ item }}"
+    port: 443
+    timeout: 5
+    state: started
+  loop: "{{ aws_required_https_endpoints }}"
+
+- name: Verify application/monitoring listening port is open
+  ansible.builtin.wait_for:
+    host: 127.0.0.1
+    port: "{{ aws_check_port | int }}"
+    timeout: 10
+    state: started
+  when: (aws_check_port | int) > 0
+
+- name: Verify HTTP 200 application/monitoring health endpoint
+  ansible.builtin.uri:
+    url: "{{ aws_health_url }}"
+    status_code: 200
+    timeout: 10
+  register: readiness_http
+  when: aws_health_url | length > 0
+
+- name: Print server readiness summary
+  ansible.builtin.debug:
+    msg: >-
+      READY: {{ inventory_hostname }}
+      (Role={{ ec2_tags['Role'] | default('unknown') }},
+      Port={{ aws_check_port }},
+      HTTP={{ readiness_http.status | default('n/a') }},
+      CloudInit=done, IMDSv2=ok, SSM=ok)

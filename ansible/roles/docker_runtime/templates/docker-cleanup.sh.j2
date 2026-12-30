@@ -1,0 +1,6 @@
+#!/usr/bin/env bash
+set -euo pipefail
+# Managed by Ansible (roles/docker_runtime) — never deletes running containers or named volumes
+docker container prune -f --filter "until={{ docker_cleanup_container_until }}" >/dev/null 2>&1 || true
+docker image prune -af --filter "until={{ docker_cleanup_image_until }}" >/dev/null 2>&1 || true
+docker builder prune -af --filter "until={{ docker_cleanup_builder_until }}" >/dev/null 2>&1 || true

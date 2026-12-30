@@ -1,0 +1,51 @@
+---
+- name: Gather systemd service facts for SSM Agent detection
+  ansible.builtin.service_facts:
+
+- name: Detect existing SSM Agent unit name
+  ansible.builtin.set_fact:
+    ssm_unit_name: >-
+      {{ 'snap.amazon-ssm-agent.amazon-ssm-agent.service'
+         if 'snap.amazon-ssm-agent.amazon-ssm-agent.service' in ansible_facts.services
+         else ('amazon-ssm-agent.service'
+               if 'amazon-ssm-agent.service' in ansible_facts.services
+               else '') }}
+
+- name: Install AWS SSM Agent (.deb) when missing
+  when:
+    - ssm_unit_name == ''
+    - not ansible_check_mode
+  block:
+    - name: Download AWS SSM Agent Debian package
+      ansible.builtin.get_url:
+        url: "{{ aws_ssm_agent_deb_url }}"
+        dest: /tmp/amazon-ssm-agent.deb
+        mode: "0644"
+
+    - name: Install AWS SSM Agent package
+      ansible.builtin.apt:
+        deb: /tmp/amazon-ssm-agent.deb
+        state: present
+
+    - name: Remove downloaded SSM installer package
+      ansible.builtin.file:
+        path: /tmp/amazon-ssm-agent.deb
+        state: absent
+
+    - name: Set SSM unit name after fresh install
+      ansible.builtin.set_fact:
+        ssm_unit_name: amazon-ssm-agent.service
+
+- name: Ensure AWS SSM Agent service is enabled and running
+  ansible.builtin.service:
+    name: "{{ ssm_unit_name }}"
+    enabled: true
+    state: started
+  when: ssm_unit_name | length > 0
+
+- name: Verify SSM endpoint TCP 443 is reachable from instance
+  ansible.builtin.wait_for:
+    host: "ssm.{{ aws_region }}.amazonaws.com"
+    port: 443
+    timeout: 5
+    state: started

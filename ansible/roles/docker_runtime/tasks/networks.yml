@@ -1,0 +1,11 @@
+---
+- name: Ensure managed Docker bridge networks exist
+  community.docker.docker_network:
+    name: "{{ item.name }}"
+    driver: "{{ item.driver | default('bridge') }}"
+    state: present
+    labels:
+      managed_by: ansible
+      environment: "{{ env_name | default('dev') }}"
+  loop: "{{ docker_managed_networks }}"
+  when: not ansible_check_mode
