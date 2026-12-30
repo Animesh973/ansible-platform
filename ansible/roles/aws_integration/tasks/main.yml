@@ -1,0 +1,23 @@
+---
+# Execution order for Task 2: AWS Infrastructure Integration with Ansible
+# (Items 6, 7, and 8 are handled by dynamic inventory + Terraform integration.)
+
+- name: Ensure AWS Systems Manager Agent is installed and running
+  ansible.builtin.import_tasks: ssm_agent.yml
+  tags: [aws, ssm]
+
+- name: Apply automated configuration based on AWS EC2 tags
+  ansible.builtin.import_tasks: tag_config.yml
+  tags: [aws, ec2_tags]
+
+- name: Enforce application-specific security requirements
+  ansible.builtin.import_tasks: app_security.yml
+  tags: [aws, app_security]
+
+- name: Validate AWS infrastructure configuration
+  ansible.builtin.import_tasks: validate_infra.yml
+  tags: [aws, validate]
+
+- name: Run automated server readiness checks
+  ansible.builtin.import_tasks: readiness.yml
+  tags: [aws, readiness]

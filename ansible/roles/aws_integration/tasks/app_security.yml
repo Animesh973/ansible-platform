@@ -1,0 +1,73 @@
+---
+- name: Normalize host role for application-specific security rules
+  ansible.builtin.set_fact:
+    app_sec_role: "{{ (ec2_tags['Role'] | default(hostvars[inventory_hostname]['tags']['Role'] | default(service_name | default('')))) | lower }}"
+
+- name: Ensure Docker socket has strict root:docker 0660 permissions
+  ansible.builtin.file:
+    path: /var/run/docker.sock
+    owner: root
+    group: docker
+    mode: "0660"
+  when: not ansible_check_mode
+
+# Backend application-specific security
+- name: Enforce backend PDF storage directory permissions
+  when: app_sec_role == 'backend'
+  block:
+    - name: Ensure backend PDF mount directory exists with safe permissions
+      ansible.builtin.file:
+        path: "{{ efs_mount_path | default('/mnt/veridox/pdfs') }}"
+        state: directory
+        owner: root
+        group: root
+        mode: "0755"
+
+    - name: Verify backend container is running
+      ansible.builtin.command: "docker inspect -f '{% raw %}{{.State.Running}}{% endraw %}' {{ container_name | default('veridox-backend') }}"
+      register: backend_running
+      changed_when: false
+      failed_when: backend_running.stdout != 'true'
+
+# Frontend application-specific security
+- name: Verify frontend container security and health response
+  when: app_sec_role == 'frontend'
+  block:
+    - name: Verify frontend container is running
+      ansible.builtin.command: "docker inspect -f '{% raw %}{{.State.Running}}{% endraw %}' {{ container_name | default('veridox-frontend') }}"
+      register: frontend_running
+      changed_when: false
+      failed_when: frontend_running.stdout != 'true'
+
+    - name: Verify frontend /health endpoint returns HTTP 200
+      ansible.builtin.uri:
+        url: "{{ health_url | default('http://127.0.0.1:80/health') }}"
+        status_code: 200
+      register: fe_health_sec
+
+# Grafana monitoring-specific security
+- name: Enforce Grafana secret file permissions and non-root container user
+  when: app_sec_role == 'grafana'
+  block:
+    - name: Check Grafana secret files exist
+      ansible.builtin.stat:
+        path: "{{ item }}"
+      loop:
+        - /root/grafana-admin-password
+        - "{{ grafana_dir | default('/opt/grafana') }}/.env"
+      register: grafana_secret_stats
+
+    - name: Lock down Grafana secret files to 0600 (root:root)
+      ansible.builtin.file:
+        path: "{{ item.item }}"
+        owner: root
+        group: root
+        mode: "0600"
+      loop: "{{ grafana_secret_stats.results }}"
+      when: item.stat.exists
+
+    - name: Verify Grafana container runs as non-root user
+      ansible.builtin.command: docker exec grafana id -u
+      register: grafana_uid
+      changed_when: false
+      failed_when: (grafana_uid.stdout | trim) == '0'

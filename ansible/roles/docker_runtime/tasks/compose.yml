@@ -1,0 +1,16 @@
+---
+- name: Install Docker Compose v2 plugin
+  ansible.builtin.apt:
+    name: "{{ docker_compose_packages }}"
+    state: present
+    update_cache: true
+    cache_valid_time: 3600
+
+- name: Verify Docker Compose v2 version
+  ansible.builtin.command: docker compose version
+  register: compose_ver
+  changed_when: false
+
+- name: Display Docker Compose version
+  ansible.builtin.debug:
+    msg: "{{ compose_ver.stdout }}"

@@ -1,0 +1,72 @@
+---
+- name: Compute available root disk space in MB
+  ansible.builtin.set_fact:
+    infra_root_free_mb: >-
+      {{ (ansible_facts['mounts']
+          | selectattr('mount', 'equalto', '/')
+          | map(attribute='size_available')
+          | first | default(0)) // 1048576 }}
+
+- name: Assert OS, architecture, CPU, RAM, and disk meet infrastructure spec
+  ansible.builtin.assert:
+    that:
+      - ansible_facts['distribution'] in aws_expected_distributions
+      - ansible_facts['distribution_release'] in aws_expected_releases
+      - ansible_facts['architecture'] == aws_expected_arch
+      - (ansible_facts['processor_vcpus'] | default(0) | int) >= (aws_min_vcpus | int)
+      - (ansible_facts['memtotal_mb'] | default(0) | int) >= (aws_min_mem_mb | int)
+      - (infra_root_free_mb | int) >= (aws_min_root_free_mb | int)
+    fail_msg: >-
+      Host {{ inventory_hostname }} failed spec check:
+      OS={{ ansible_facts['distribution'] }}/{{ ansible_facts['distribution_release'] }},
+      Arch={{ ansible_facts['architecture'] }},
+      vCPU={{ ansible_facts['processor_vcpus'] | default(0) }},
+      RAM={{ ansible_facts['memtotal_mb'] | default(0) }}MB,
+      RootFree={{ infra_root_free_mb }}MB
+
+- name: Verify IMDSv1 is disabled (must return HTTP 401)
+  ansible.builtin.uri:
+    url: http://169.254.169.254/latest/meta-data/instance-id
+    status_code: [401]
+    timeout: 5
+  changed_when: false
+
+- name: Fetch IMDSv2 session token
+  ansible.builtin.uri:
+    url: http://169.254.169.254/latest/api/token
+    method: PUT
+    headers:
+      X-aws-ec2-metadata-token-ttl-seconds: "60"
+    return_content: true
+    status_code: 200
+    timeout: 5
+  register: imdsv2_token
+  changed_when: false
+
+- name: Verify IAM instance profile is attached via IMDSv2
+  ansible.builtin.uri:
+    url: http://169.254.169.254/latest/meta-data/iam/info
+    headers:
+      X-aws-ec2-metadata-token: "{{ imdsv2_token.content }}"
+    return_content: true
+    status_code: 200
+    timeout: 5
+  register: iam_info
+  failed_when: "'Success' not in (iam_info.content | default(''))"
+  changed_when: false
+
+- name: Verify Docker daemon is active
+  ansible.builtin.command: systemctl is-active docker
+  register: docker_active
+  changed_when: false
+  failed_when: docker_active.stdout != 'active'
+
+- name: Validate CloudWatch Agent config JSON when present
+  ansible.builtin.stat:
+    path: /opt/aws/amazon-cloudwatch-agent/etc/amazon-cloudwatch-agent.json
+  register: cw_cfg_stat
+
+- name: Check CloudWatch Agent JSON syntax
+  ansible.builtin.command: jq empty /opt/aws/amazon-cloudwatch-agent/etc/amazon-cloudwatch-agent.json
+  changed_when: false
+  when: cw_cfg_stat.stat.exists

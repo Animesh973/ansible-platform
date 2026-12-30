@@ -1,0 +1,14 @@
+---
+allow_duplicates: false
+galaxy_info:
+  role_name: aws_integration
+  description: AWS SSM Agent automation, tag-driven config, app-tier security, infra validation, and server readiness checks.
+  min_ansible_version: "2.15"
+  platforms:
+    - name: Ubuntu
+      versions:
+        - jammy
+        - noble
+dependencies:
+  - role: common
+    tags: [common]

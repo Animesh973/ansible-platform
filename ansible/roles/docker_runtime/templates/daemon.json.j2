@@ -1,0 +1,17 @@
+{
+  "storage-driver": "{{ docker_storage_driver }}",
+  "live-restore": {{ docker_live_restore | to_json }},
+  "no-new-privileges": {{ docker_no_new_privileges | to_json }},
+  "log-driver": "{{ docker_default_log_driver }}",
+  "log-opts": {
+    "max-size": "{{ docker_log_max_size }}",
+    "max-file": "{{ docker_log_max_file }}"
+  },
+  "default-ulimits": {
+    "nofile": {
+      "Name": "nofile",
+      "Hard": {{ docker_ulimit_nofile_hard }},
+      "Soft": {{ docker_ulimit_nofile_soft }}
+    }
+  }
+}

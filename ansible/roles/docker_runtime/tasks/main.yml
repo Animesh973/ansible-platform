@@ -1,0 +1,35 @@
+    restart_policy: "{{ docker_app_restart_policy }}"
+    memory: "{{ docker_app_memory }}"
+    memory_reservation: "{{ docker_app_memory_reservation }}"
+    cpus: "{{ docker_app_cpus }}"
+    pids_limit: "{{ docker_app_pids_limit }}"
+    security_opts: "{{ docker_app_security_opts }}"
+
+---
+- name: Item 10 — Install and start Docker Engine
+  ansible.builtin.import_tasks: engine.yml
+  tags: [docker, engine]
+
+- name: Item 9 & 5 — Configure Docker daemon settings and default logging
+  ansible.builtin.import_tasks: daemon.yml
+  tags: [docker, daemon, logging]
+
+- name: Item 6 — Install Docker Compose v2
+  ansible.builtin.import_tasks: compose.yml
+  tags: [docker, compose]
+
+- name: Item 8 — Manage Docker bridge networks
+  ansible.builtin.import_tasks: networks.yml
+  tags: [docker, networks]
+
+- name: Item 7 — Manage Docker named volumes
+  ansible.builtin.import_tasks: volumes.yml
+  tags: [docker, volumes]
+
+- name: Item 2 — Enforce Docker security hardening
+  ansible.builtin.import_tasks: security.yml
+  tags: [docker, docker_security]
+
+- name: Item 1 — Schedule safe Docker cleanup
+  ansible.builtin.import_tasks: cleanup.yml
+  tags: [docker, docker_cleanup]    

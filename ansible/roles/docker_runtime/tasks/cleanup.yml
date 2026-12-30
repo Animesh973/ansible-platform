@@ -1,0 +1,8 @@
+---
+- name: Deploy daily safe Docker cleanup script
+  ansible.builtin.template:
+    src: docker-cleanup.sh.j2
+    dest: /etc/cron.daily/veridox-docker-cleanup
+    owner: root
+    group: root
+    mode: "0755"

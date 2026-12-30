@@ -1,0 +1,41 @@
+---
+- name: Normalize AWS EC2 tags (prefers ec2_tags over deprecated tags)
+  ansible.builtin.set_fact:
+    host_aws_tags: "{{ ec2_tags | default(hostvars[inventory_hostname]['tags'] | default({})) }}"
+
+- name: Assert required AWS EC2 tags are present
+  ansible.builtin.assert:
+    that:
+      - item in host_aws_tags
+      - (host_aws_tags[item] | string | length) > 0
+    fail_msg: "Missing required AWS EC2 tag '{{ item }}' on {{ inventory_hostname }}."
+  loop: "{{ aws_required_tags }}"
+
+- name: Compute role-aware profile metadata from AWS tags
+  ansible.builtin.set_fact:
+    tag_project: "{{ host_aws_tags['Project'] | default(project_name) }}"
+    tag_environment: "{{ host_aws_tags['Environment'] | default(env_name) }}"
+    tag_role: "{{ (host_aws_tags['Role'] | default('app')) | lower }}"
+    tag_patch_group: "{{ host_aws_tags['PatchGroup'] | default('none') }}"
+
+- name: Write AWS tag-driven host profile file
+  ansible.builtin.copy:
+    dest: "{{ aws_host_profile_path }}"
+    owner: root
+    group: root
+    mode: "0644"
+    content: |
+      # Managed by Ansible (roles/aws_integration/tasks/tag_config.yml)
+      PROJECT={{ tag_project }}
+      ENVIRONMENT={{ tag_environment }}
+      ROLE={{ tag_role }}
+      PATCH_GROUP={{ tag_patch_group }}
+      INSTANCE_ID={{ ec2_instance_id | default(ansible_facts['hostname']) }}
+      AVAILABILITY_ZONE={{ ec2_availability_zone | default('unknown') }}
+
+- name: Apply tag-driven environment marker
+  ansible.builtin.debug:
+    msg: >-
+      Tag profile applied on {{ inventory_hostname }}:
+      Project={{ tag_project }}, Env={{ tag_environment }},
+      Role={{ tag_role }}, PatchGroup={{ tag_patch_group }}

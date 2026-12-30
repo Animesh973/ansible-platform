@@ -1,0 +1,49 @@
+---
+# Item 10: Docker Engine
+docker_engine_packages:
+  - docker.io
+  - python3-docker
+docker_users:
+  - ubuntu
+
+# Item 6: Docker Compose
+docker_compose_packages:
+  - docker-compose-v2
+
+# Item 9 & Item 5: Daemon settings & default log driver
+docker_daemon_config_path: /etc/docker/daemon.json
+docker_storage_driver: overlay2
+docker_live_restore: true
+docker_no_new_privileges: true
+docker_default_log_driver: json-file
+docker_log_max_size: "10m"
+docker_log_max_file: "3"
+docker_ulimit_nofile_soft: 65536
+docker_ulimit_nofile_hard: 65536
+
+# Item 8: Docker networks (per-role bridge networks)
+docker_managed_networks:
+  - name: "veridox-{{ (ec2_tags['Role'] | default(service_name | default('app'))) | lower }}"
+    driver: bridge
+
+# Item 7: Docker named volumes
+docker_managed_volumes:
+  - name: "veridox_app_logs"
+    driver: local
+    roles: [frontend, backend]
+  - name: "grafana_data"
+    driver: local
+    roles: [grafana]
+
+# Item 1: Scheduled safe cleanup
+docker_cleanup_container_until: "24h"
+docker_cleanup_image_until: "168h"
+docker_cleanup_builder_until: "168h"
+
+docker_app_restart_policy: unless-stopped
+docker_app_memory: "768m"
+docker_app_memory_reservation: "256m"
+docker_app_cpus: 1.0
+docker_app_pids_limit: 256
+docker_app_security_opts:
+  - "no-new-privileges:true"
