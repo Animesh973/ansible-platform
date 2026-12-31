@@ -37,6 +37,89 @@
     group: root
     mode: "0750"
 
+- name: Load backend application parameters from AWS SSM Parameter Store
+  ansible.builtin.command: >-
+    aws ssm get-parameters-by-path
+    --region "{{ aws_region }}"
+    --path "/veridox/{{ env_name }}/application"
+    --with-decryption
+    --query "Parameters[].{Name:Name,Value:Value}"
+    --output json
+  register: backend_ssm_raw
+  changed_when: false
+  failed_when: false
+  no_log: true
+  when: not ansible_check_mode
+
+- name: Initialize backend SSM parameter map
+  ansible.builtin.set_fact:
+    backend_ssm_map: {}
+  no_log: true
+
+- name: Populate backend SSM parameter map
+  ansible.builtin.set_fact:
+    backend_ssm_map: "{{ backend_ssm_map | combine({ (item.Name | basename): item.Value }) }}"
+  loop: "{{ (backend_ssm_raw.stdout | default('[]', true) | from_json) if (backend_ssm_raw is defined and (backend_ssm_raw.rc | default(1)) == 0) else [] }}"
+  no_log: true
+
+- name: Resolve effective backend environment values (Vault overrides SSM)
+  ansible.builtin.set_fact:
+    effective_app_frontend_url: "{{ app_frontend_url if (app_frontend_url | length > 0) else (backend_ssm_map.get('app_frontend_url', '')) }}"
+    effective_jwt_secret: "{{ jwt_secret if (jwt_secret | length > 0) else (backend_ssm_map.get('jwt_secret', '')) }}"
+    effective_jwt_expiration: "{{ backend_ssm_map.get('jwt_expiration', '') }}"
+    effective_groq_api_key: "{{ groq_api_key if (groq_api_key | length > 0) else (backend_ssm_map.get('groq_api_key', '')) }}"
+    effective_groq_base_url: "{{ backend_ssm_map.get('groq_base_url', '') }}"
+    effective_groq_chat_model: "{{ backend_ssm_map.get('groq_chat_model', '') }}"
+    effective_groq_analysis_model: "{{ backend_ssm_map.get('groq_analysis_model', '') }}"
+    effective_groq_temperature: "{{ backend_ssm_map.get('groq_temperature', '') }}"
+    effective_google_client_id: "{{ google_client_id if (google_client_id | length > 0) else (backend_ssm_map.get('google_client_id', '')) }}"
+    effective_google_client_secret: "{{ google_client_secret if (google_client_secret | length > 0) else (backend_ssm_map.get('google_client_secret', '')) }}"
+    effective_brevo_api_key: "{{ brevo_api_key if (brevo_api_key | length > 0) else (backend_ssm_map.get('brevo_api_key', '')) }}"
+    effective_email_sender: "{{ backend_ssm_map.get('email_sender', '') }}"
+    effective_email_sender_name: "{{ backend_ssm_map.get('email_sender_name', '') }}"
+  no_log: true
+
+- name: Assert required backend secrets are resolved before container replacement
+  ansible.builtin.assert:
+    that:
+      - effective_jwt_secret | length > 0
+      - effective_groq_api_key | length > 0
+    fail_msg: "Required backend secrets (JWT_SECRET, GROQ_API_KEY) are empty in both Vault and AWS SSM (/veridox/{{ env_name }}/application/*)."
+  when: not ansible_check_mode
+
+- name: Build backend container environment dictionary
+  ansible.builtin.set_fact:
+    backend_container_env: >-
+      {{
+        {
+          'SERVER_PORT': '8081',
+          'SERVER_FORWARD_HEADERS_STRATEGY': 'framework',
+          'AWS_REGION': aws_region,
+          'SNS_OTP_TOPIC_ARN': sns_otp_topic_arn,
+          'DYNAMODB_USERS_TABLE': dynamodb_users_table,
+          'DYNAMODB_CONTRACTS_TABLE': dynamodb_contracts_table,
+          'DYNAMODB_RATE_LIMITS_TABLE': dynamodb_rate_limits_table,
+          'PDF_S3_BUCKET': pdf_s3_bucket,
+          'APP_FRONTEND_URL': effective_app_frontend_url,
+          'JWT_SECRET': effective_jwt_secret,
+          'TESSDATA_PATH': tessdata_path,
+          'PDF_STORAGE_PATH': efs_mount_path,
+          'EC2_INSTANCE_ID': ec2_instance_id | default(ansible_facts['hostname'])
+        }
+        | combine({'GROQ_API_KEY': effective_groq_api_key} if (effective_groq_api_key | length > 0) else {})
+        | combine({'GROQ_BASE_URL': effective_groq_base_url} if (effective_groq_base_url | length > 0) else {})
+        | combine({'GROQ_CHAT_MODEL': effective_groq_chat_model} if (effective_groq_chat_model | length > 0) else {})
+        | combine({'GROQ_ANALYSIS_MODEL': effective_groq_analysis_model} if (effective_groq_analysis_model | length > 0) else {})
+        | combine({'GROQ_TEMPERATURE': effective_groq_temperature} if (effective_groq_temperature | length > 0) else {})
+        | combine({'GOOGLE_CLIENT_ID': effective_google_client_id} if (effective_google_client_id | length > 0) else {})
+        | combine({'GOOGLE_CLIENT_SECRET': effective_google_client_secret} if (effective_google_client_secret | length > 0) else {})
+        | combine({'JWT_EXPIRATION': effective_jwt_expiration} if (effective_jwt_expiration | length > 0) else {})
+        | combine({'BREVO_API_KEY': effective_brevo_api_key} if (effective_brevo_api_key | length > 0) else {})
+        | combine({'EMAIL_SENDER': effective_email_sender} if (effective_email_sender | length > 0) else {})
+        | combine({'EMAIL_SENDER_NAME': effective_email_sender_name} if (effective_email_sender_name | length > 0) else {})
+      }}
+  no_log: true
+
 - name: Render backend app.env from Jinja2 (protected 0600)
   ansible.builtin.template:
     src: app.env.j2
@@ -67,24 +150,7 @@
     ecr_registry: "{{ ecr_repository_url.split('/')[0] if '/' in ecr_repository_url else '' }}"
     docker_app_ports:
       - "{{ service_port }}:8081"
-    docker_app_env:
-      SERVER_PORT: "8081"
-      SERVER_FORWARD_HEADERS_STRATEGY: framework
-      AWS_REGION: "{{ aws_region }}"
-      SNS_OTP_TOPIC_ARN: "{{ sns_otp_topic_arn }}"
-      DYNAMODB_USERS_TABLE: "{{ dynamodb_users_table }}"
-      DYNAMODB_CONTRACTS_TABLE: "{{ dynamodb_contracts_table }}"
-      DYNAMODB_RATE_LIMITS_TABLE: "{{ dynamodb_rate_limits_table }}"
-      PDF_S3_BUCKET: "{{ pdf_s3_bucket }}"
-      APP_FRONTEND_URL: "{{ app_frontend_url }}"
-      JWT_SECRET: "{{ jwt_secret }}"
-      GROQ_API_KEY: "{{ groq_api_key }}"
-      GOOGLE_CLIENT_ID: "{{ google_client_id }}"
-      GOOGLE_CLIENT_SECRET: "{{ google_client_secret }}"
-      BREVO_API_KEY: "{{ brevo_api_key }}"
-      TESSDATA_PATH: "{{ tessdata_path }}"
-      PDF_STORAGE_PATH: "{{ efs_mount_path }}"
-      EC2_INSTANCE_ID: "{{ ec2_instance_id | default(ansible_facts['hostname']) }}"
+    docker_app_env: "{{ backend_container_env }}"
     docker_app_volumes: "{{ [efs_mount_path ~ ':' ~ efs_mount_path] if efs_mount_check.rc == 0 else [] }}"
     docker_app_log_group: "{{ cloudwatch_log_group }}"
     docker_app_instance_id: "{{ ec2_instance_id | default(ansible_facts['hostname']) }}"

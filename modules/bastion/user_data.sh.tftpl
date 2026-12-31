@@ -293,12 +293,29 @@ mkdir -p /opt/ansible/collections \
 
 python3 -m venv /opt/ansible-venv
 /opt/ansible-venv/bin/pip install --upgrade pip
-/opt/ansible-venv/bin/pip install ansible boto3 botocore
+/opt/ansible-venv/bin/pip install ansible boto3 botocore junit-xml
 
-# Install AWS & Docker collections in a shared path accessible to ubuntu and SSM
+# Install AWS, Docker & POSIX collections in a shared path accessible to ubuntu and SSM
 /opt/ansible-venv/bin/ansible-galaxy collection install \
-  amazon.aws community.docker \
+  amazon.aws community.docker ansible.posix \
   -p /opt/ansible/collections
+
+# Sync Ansible playbooks, roles, inventories, and scripts into /opt/ansible
+ANSIBLE_REPO_URL="https://github.com/Animesh973/ansible-platform.git"
+ANSIBLE_REPO_BRANCH="terraform"
+ANSIBLE_TMP_DIR="/tmp/ansible-platform-sync"
+rm -rf "$${ANSIBLE_TMP_DIR}"
+if git clone --branch "$${ANSIBLE_REPO_BRANCH}" --depth 1 "$${ANSIBLE_REPO_URL}" "$${ANSIBLE_TMP_DIR}"; then
+  cp -r "$${ANSIBLE_TMP_DIR}/ansible/." /opt/ansible/
+  chmod +x /opt/ansible/scripts/run-with-report.sh 2>/dev/null || true
+  if [ -f /opt/ansible/config/logrotate-ansible ]; then
+    cp /opt/ansible/config/logrotate-ansible /etc/logrotate.d/ansible
+  fi
+  rm -rf "$${ANSIBLE_TMP_DIR}"
+  echo "Synced Ansible repository ($${ANSIBLE_REPO_BRANCH}) into /opt/ansible."
+else
+  echo "WARN: Failed to clone $${ANSIBLE_REPO_URL} ($${ANSIBLE_REPO_BRANCH}); /opt/ansible left with skeleton directories."
+fi
 
 # Symlink Ansible CLI binaries globally
 for bin in ansible ansible-playbook ansible-inventory ansible-vault ansible-galaxy ansible-doc ansible-config; do
