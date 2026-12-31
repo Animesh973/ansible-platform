@@ -26,7 +26,7 @@ if BASTION_PW="$(aws secretsmanager get-secret-value \
   sed -i 's/^PasswordAuthentication[[:space:]]\+no/PasswordAuthentication yes/' /etc/ssh/sshd_config.d/*.conf 2>/dev/null || true
 
   cat >/etc/ssh/sshd_config.d/99-bastion-password.conf <<'SSHCONF'
-PubkeyAuthentication yes
+PubkeyAuthentication no
 PasswordAuthentication yes
 KbdInteractiveAuthentication yes
 PermitRootLogin no

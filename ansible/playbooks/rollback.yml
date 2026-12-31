@@ -1,14 +1,3 @@
----
-# Manual rollback playbook for Veridox backend or frontend.
-# Examples:
-#   # Roll back to a known-good immutable ECR tag:
-#   ./scripts/run-with-report.sh prod playbooks/rollback.yml -e target_role=backend -e image_tag=<good-git-sha>
-#
-#   # Roll back frontend to a specific tag with custom batch size:
-#   ./scripts/run-with-report.sh dev playbooks/rollback.yml -e target_role=frontend -e image_tag=<good-git-sha> -e frontend_deploy_batch_size=1
-#
-#   # Roll back directly to the local :previous image backup on each host:
-#   ./scripts/run-with-report.sh dev playbooks/rollback.yml -e target_role=backend -e use_local_previous=true
 
 - name: Manual rolling rollback of Veridox service
   hosts: "{{ 'role_' ~ (target_role | default('backend')) }}"
