@@ -1,10 +1,3 @@
-    restart_policy: "{{ docker_app_restart_policy }}"
-    memory: "{{ docker_app_memory }}"
-    memory_reservation: "{{ docker_app_memory_reservation }}"
-    cpus: "{{ docker_app_cpus }}"
-    pids_limit: "{{ docker_app_pids_limit }}"
-    security_opts: "{{ docker_app_security_opts }}"
-
 ---
 - name: Item 10 — Install and start Docker Engine
   ansible.builtin.import_tasks: engine.yml

@@ -28,7 +28,12 @@
     name: "{{ docker_app_name }}"
     image: "{{ docker_app_image }}"
     state: started
-    restart_policy: unless-stopped
+    restart_policy: "{{ docker_app_restart_policy }}"
+    memory: "{{ docker_app_memory }}"
+    memory_reservation: "{{ docker_app_memory_reservation }}"
+    cpus: "{{ docker_app_cpus }}"
+    pids_limit: "{{ docker_app_pids_limit }}"
+    security_opts: "{{ docker_app_security_opts }}"
     recreate: true
     published_ports: "{{ docker_app_ports }}"
     env: "{{ docker_app_env }}"

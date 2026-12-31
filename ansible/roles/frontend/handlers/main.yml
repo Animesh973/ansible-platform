@@ -1,0 +1,6 @@
+---
+- name: Restart frontend service
+  ansible.builtin.command: "docker restart {{ container_name }}"
+  changed_when: true
+  when: not ansible_check_mode
+  listen: Restart frontend service
