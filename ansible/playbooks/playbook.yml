@@ -22,7 +22,8 @@
           {{ ansible_facts['memtotal_mb'] | default(0) }} MB RAM,
           IP={{ ansible_facts['default_ipv4']['address'] | default(inventory_hostname) }})
           for env={{ env_name }}, region={{ aws_region }}
-      tags: [always]
+      when: "'distribution' in ansible_facts"
+      tags: [common]
   roles:
     - role: common
     - role: linux_hardening
