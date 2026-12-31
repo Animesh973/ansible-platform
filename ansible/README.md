@@ -48,12 +48,37 @@ common (allow_duplicates: false)
   ├── frontend  ──(include_role)──▶ docker_app (allow_duplicates: true)
   └── grafana
 ```
-`playbooks/site.yml` enforces strict order: `pre_tasks` → `meta/main.yml` deps → `roles` → `flush_handlers` → `verify.yml` (`common` → `backend` → `frontend` → `grafana` → `verify`).
+`playbooks/playbook.yml` enforces strict order: `pre_tasks` → `meta/main.yml` deps → `roles` → `flush_handlers` → pre-deployment AWS infra checks (`validate_infra.yml`) → `backend` → `frontend` → `grafana` → `verify.yml`.
 Run a single phase with tags:
 ```bash
-ansible-playbook playbooks/site.yml --tags backend
-ansible-playbook playbooks/site.yml --tags "frontend,verify"
+ansible-playbook playbooks/playbook.yml --tags backend
+ansible-playbook playbooks/playbook.yml --tags "frontend,verify"
 ```
+
+## Advanced Deployment Strategies (Versioning, Batch Size & Rollback)
+- **Pin a version (immutable ECR commit SHA tag):**
+  ```bash
+  ./scripts/run-with-report.sh dev playbooks/playbook.yml -e image_tag=<git-sha> --vault-id dev@prompt
+  ```
+- **Override rolling batch size per tier:**
+  ```bash
+  ./scripts/run-with-report.sh dev playbooks/playbook.yml -e backend_deploy_batch_size=1 -e frontend_deploy_batch_size="50%" --vault-id dev@prompt
+  ```
+- **Inspect version state & history on an EC2 host:**
+  ```bash
+  cat /opt/veridox/backend/release_state.json
+  cat /opt/veridox/backend/releases.log
+  docker images veridox-backend
+  ```
+- **Automatic rollback:** Built into `roles/docker_app/tasks/main.yml` (`block`/`rescue`). Before overwriting a running container, its image ID is tagged locally as `<container_name>:previous`. If deployment or health check fails, Ansible restores `:previous`, re-verifies HTTP `200`, logs `ROLLED_BACK`, and fails the play to stop further hosts.
+- **Manual rollback:**
+  ```bash
+  # Restore local :previous backup
+  ./scripts/run-with-report.sh dev playbooks/rollback.yml -e target_role=backend -e use_local_previous=true --vault-id dev@prompt
+
+  # Or roll back to a specific ECR tag
+  ./scripts/run-with-report.sh prod playbooks/rollback.yml -e target_role=backend -e image_tag=<good-git-sha> --vault-id prod@prompt
+  ```
 
 ## Logging & Execution Reporting (Item 1)
 On the Bastion control node (install `ansible.posix` + `junit-xml` once if not yet installed):
@@ -63,8 +88,8 @@ ansible-galaxy collection install -r requirements.yml
 
 # Run any playbook with timestamped log, JUnit XML report, and text summary
 chmod +x scripts/run-with-report.sh
-./scripts/run-with-report.sh dev playbooks/site.yml --check --diff --vault-id dev@prompt
-./scripts/run-with-report.sh dev playbooks/site.yml --vault-id dev@prompt
+./scripts/run-with-report.sh dev playbooks/playbook.yml --check --diff --vault-id dev@prompt
+./scripts/run-with-report.sh dev playbooks/playbook.yml --vault-id dev@prompt
 
 # Enable weekly log rotation (keep 4 compressed copies)
 sudo cp config/logrotate-ansible /etc/logrotate.d/ansible

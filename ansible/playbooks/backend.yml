@@ -2,6 +2,8 @@
 - name: Deploy Veridox backend service
   hosts: role_backend
   gather_facts: true
-  serial: 1
+  serial: "{{ backend_deploy_batch_size | default(1) }}"
+  max_fail_percentage: 0
+  any_errors_fatal: true
   roles:
     - role: backend

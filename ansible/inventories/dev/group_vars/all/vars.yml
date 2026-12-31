@@ -8,6 +8,10 @@ ecr_registry: "{{ lookup('env', 'ECR_REGISTRY') | default('', true) }}"
 ecr_repository_url: "{{ lookup('env', 'ECR_REPOSITORY_URL') | default('', true) }}"
 image_tag: dev
 
+# Rolling deployment batch sizes (override with -e backend_deploy_batch_size=2 or "50%")
+backend_deploy_batch_size: 1
+frontend_deploy_batch_size: 1
+
 # CloudWatch observability
 cloudwatch_namespace: Veridox/EC2
 cloudwatch_log_retention_days: 14

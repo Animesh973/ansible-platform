@@ -1,0 +1,93 @@
+---
+# Manual rollback playbook for Veridox backend or frontend.
+# Examples:
+#   # Roll back to a known-good immutable ECR tag:
+#   ./scripts/run-with-report.sh prod playbooks/rollback.yml -e target_role=backend -e image_tag=<good-git-sha>
+#
+#   # Roll back frontend to a specific tag with custom batch size:
+#   ./scripts/run-with-report.sh dev playbooks/rollback.yml -e target_role=frontend -e image_tag=<good-git-sha> -e frontend_deploy_batch_size=1
+#
+#   # Roll back directly to the local :previous image backup on each host:
+#   ./scripts/run-with-report.sh dev playbooks/rollback.yml -e target_role=backend -e use_local_previous=true
+
+- name: Manual rolling rollback of Veridox service
+  hosts: "{{ 'role_' ~ (target_role | default('backend')) }}"
+  gather_facts: true
+  become: true
+  serial: "{{ (backend_deploy_batch_size if (target_role | default('backend')) == 'backend' else frontend_deploy_batch_size) | default(1) }}"
+  max_fail_percentage: 0
+  any_errors_fatal: true
+  pre_tasks:
+    - name: Validate rollback role target
+      ansible.builtin.assert:
+        that:
+          - (target_role | default('backend')) in ['backend', 'frontend']
+          - (use_local_previous | default(false) | bool) or (image_tag is defined and (image_tag | length > 0))
+        fail_msg: "Set target_role to 'backend' or 'frontend', and provide either image_tag=<sha> or use_local_previous=true."
+
+  tasks:
+    - name: Ensure local previous backup image exists when rolling back locally
+      ansible.builtin.command: "docker image inspect {{ container_name }}:previous"
+      register: local_prev_inspect
+      changed_when: false
+      when: use_local_previous | default(false) | bool
+
+    - name: Check whether EFS mount path is mounted (backend)
+      ansible.builtin.command: "mountpoint -q {{ efs_mount_path }}"
+      register: rollback_efs_mount_check
+      changed_when: false
+      failed_when: false
+      when:
+        - use_local_previous | default(false) | bool
+        - (target_role | default('backend')) == 'backend'
+
+    - name: Redeploy service using preserved local :previous image
+      ansible.builtin.include_role:
+        name: docker_app
+      vars:
+        docker_app_name: "{{ container_name }}"
+        docker_app_image: "{{ container_name }}:previous"
+        docker_app_state_dir: "/opt/veridox/{{ service_name }}"
+        docker_app_version_tag: "local-previous"
+        docker_app_enable_rollback: false
+        docker_app_pull_image: false
+        ecr_registry: ""
+        docker_app_ports:
+          - "{{ (service_port ~ ':8081') if (target_role | default('backend')) == 'backend' else (service_port ~ ':80') }}"
+        docker_app_volumes: "{{ [efs_mount_path ~ ':' ~ efs_mount_path] if ((target_role | default('backend')) == 'backend' and (rollback_efs_mount_check.rc | default(1)) == 0) else [] }}"
+        docker_app_env: >-
+          {{
+            {
+              'SERVER_PORT': '8081',
+              'SERVER_FORWARD_HEADERS_STRATEGY': 'framework',
+              'AWS_REGION': aws_region,
+              'SNS_OTP_TOPIC_ARN': sns_otp_topic_arn,
+              'DYNAMODB_USERS_TABLE': dynamodb_users_table,
+              'DYNAMODB_CONTRACTS_TABLE': dynamodb_contracts_table,
+              'DYNAMODB_RATE_LIMITS_TABLE': dynamodb_rate_limits_table,
+              'PDF_S3_BUCKET': pdf_s3_bucket,
+              'APP_FRONTEND_URL': app_frontend_url,
+              'JWT_SECRET': jwt_secret,
+              'GROQ_API_KEY': groq_api_key,
+              'GOOGLE_CLIENT_ID': google_client_id,
+              'GOOGLE_CLIENT_SECRET': google_client_secret,
+              'BREVO_API_KEY': brevo_api_key,
+              'TESSDATA_PATH': tessdata_path,
+              'PDF_STORAGE_PATH': efs_mount_path,
+              'EC2_INSTANCE_ID': ec2_instance_id | default(ansible_facts['hostname'])
+            }
+            if (target_role | default('backend')) == 'backend'
+            else {'BACKEND_UPSTREAM': backend_upstream}
+          }}
+        docker_app_networks: "{{ [] if (target_role | default('backend')) == 'backend' else [{'name': docker_network_name}] }}"
+        docker_app_log_group: "{{ cloudwatch_log_group }}"
+        docker_app_instance_id: "{{ ec2_instance_id | default(ansible_facts['hostname']) }}"
+        docker_app_health_url: "{{ health_url }}"
+        docker_app_health_retries: "{{ health_retries }}"
+        docker_app_health_delay: "{{ health_interval }}"
+      when: use_local_previous | default(false) | bool
+
+    - name: Roll back service to pinned ECR image tag
+      ansible.builtin.include_role:
+        name: "{{ target_role | default('backend') }}"
+      when: not (use_local_previous | default(false) | bool)
