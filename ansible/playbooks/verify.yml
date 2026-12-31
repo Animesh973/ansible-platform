@@ -27,6 +27,17 @@
       ansible.builtin.debug:
         msg: "Frontend {{ inventory_hostname }} is HEALTHY (HTTP {{ frontend_check.status }})"
 
+    - name: Verify frontend proxies /api/ requests to backend
+      ansible.builtin.uri:
+        url: "http://127.0.0.1:{{ service_port | default(80) }}/api/health"
+        status_code: [200, 401, 403, 404]
+        timeout: 10
+      register: proxy_check
+
+    - name: Report frontend-to-backend communication status
+      ansible.builtin.debug:
+        msg: "Frontend->Backend proxy reachable on {{ inventory_hostname }} (HTTP {{ proxy_check.status }})"
+
 - name: Verify Grafana API health endpoint
   hosts: role_grafana
   gather_facts: false

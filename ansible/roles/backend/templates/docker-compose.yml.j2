@@ -1,0 +1,29 @@
+# Managed by Ansible (roles/backend/templates/docker-compose.yml.j2)
+services:
+  backend:
+    container_name: {{ container_name }}
+    image: {{ ecr_repository_url }}:backend-{{ image_tag }}
+    restart: unless-stopped
+    ports:
+      - "{{ service_port }}:8081"
+    env_file:
+      - ./app.env
+{% if efs_mount_check.rc | default(1) == 0 %}
+    volumes:
+      - "{{ efs_mount_path }}:{{ efs_mount_path }}"
+{% endif %}
+    security_opt:
+      - no-new-privileges:true
+    logging:
+      driver: {{ 'awslogs' if (cloudwatch_log_group | length > 0) else 'json-file' }}
+{% if cloudwatch_log_group | length > 0 %}
+      options:
+        awslogs-region: "{{ aws_region }}"
+        awslogs-group: "{{ cloudwatch_log_group }}"
+        awslogs-stream: "{{ ec2_instance_id | default(ansible_facts['hostname']) }}-container"
+        awslogs-create-group: "true"
+{% else %}
+      options:
+        max-size: "10m"
+        max-file: "3"
+{% endif %}

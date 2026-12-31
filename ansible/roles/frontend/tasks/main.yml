@@ -23,6 +23,42 @@
   community.docker.docker_network:
     name: "{{ docker_network_name }}"
     state: present
+    
+- name: Ensure frontend deploy directory exists
+  ansible.builtin.file:
+    path: /opt/veridox/frontend
+    state: directory
+    owner: root
+    group: root
+    mode: "0750"
+
+- name: Render frontend Nginx reverse proxy config from Jinja2
+  ansible.builtin.template:
+    src: nginx.conf.j2
+    dest: /opt/veridox/frontend/nginx.conf
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Restart frontend service
+
+- name: Render frontend app.env from Jinja2
+  ansible.builtin.template:
+    src: app.env.j2
+    dest: /opt/veridox/frontend/app.env
+    owner: root
+    group: root
+    mode: "0600"
+  no_log: true
+  notify: Restart frontend service
+
+- name: Render frontend docker-compose.yml from Jinja2
+  ansible.builtin.template:
+    src: docker-compose.yml.j2
+    dest: /opt/veridox/frontend/docker-compose.yml
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Restart frontend service
 
 - name: Deploy frontend container using reusable docker_app role
   ansible.builtin.include_role:

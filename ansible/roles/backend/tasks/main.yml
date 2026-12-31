@@ -28,6 +28,33 @@
   register: efs_mount_check
   changed_when: false
   failed_when: false
+  
+- name: Ensure backend deploy directory exists
+  ansible.builtin.file:
+    path: /opt/veridox/backend
+    state: directory
+    owner: root
+    group: root
+    mode: "0750"
+
+- name: Render backend app.env from Jinja2 (protected 0600)
+  ansible.builtin.template:
+    src: app.env.j2
+    dest: /opt/veridox/backend/app.env
+    owner: root
+    group: root
+    mode: "0600"
+  no_log: true
+  notify: Restart backend service
+
+- name: Render backend docker-compose.yml from Jinja2
+  ansible.builtin.template:
+    src: docker-compose.yml.j2
+    dest: /opt/veridox/backend/docker-compose.yml
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Restart backend service
 
 - name: Deploy backend container using reusable docker_app role
   ansible.builtin.include_role:

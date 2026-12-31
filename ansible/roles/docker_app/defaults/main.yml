@@ -12,3 +12,10 @@ docker_app_health_url: ""
 docker_app_health_retries: 24
 docker_app_health_delay: 5
 ecr_registry: ""
+docker_app_restart_policy: unless-stopped
+docker_app_memory: "768m"
+docker_app_memory_reservation: "256m"
+docker_app_cpus: 1.0
+docker_app_pids_limit: 256
+docker_app_security_opts:
+  - "no-new-privileges:true"
