@@ -43,7 +43,7 @@ resource "aws_lb_target_group" "frontend" {
     interval            = 30
     timeout             = 5
     healthy_threshold   = 2
-    unhealthy_threshold = 3
+    unhealthy_threshold = 6
   }
 
   tags = {
@@ -74,7 +74,7 @@ resource "aws_lb_target_group" "backend" {
     interval            = 30
     timeout             = 5
     healthy_threshold   = 2
-    unhealthy_threshold = 3
+    unhealthy_threshold = 6
   }
 
   tags = {

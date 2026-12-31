@@ -4,7 +4,8 @@
     that:
       - docker_app_name | length > 0
       - docker_app_image | length > 0
-    fail_msg: "docker_app_name and docker_app_image must be provided."
+      - not docker_app_image.startswith(':')
+    fail_msg: "docker_app_name and a valid docker_app_image (with repository/image name, e.g. '<repo>:backend-dev') must be provided. Did you export ECR_REPOSITORY_URL?"
 
 - name: Ensure release state directory exists
   ansible.builtin.file:
