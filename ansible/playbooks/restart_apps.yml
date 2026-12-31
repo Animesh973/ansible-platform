@@ -3,7 +3,9 @@
 - name: Rolling restart of Veridox backend
   hosts: role_backend
   become: true
-  serial: 1
+  serial: "{{ backend_deploy_batch_size | default(1) }}"
+  max_fail_percentage: 0
+  any_errors_fatal: true
   tasks:
     - name: Restart backend container
       ansible.builtin.command: "docker restart {{ container_name }}"
@@ -21,7 +23,9 @@
 - name: Rolling restart of Veridox frontend
   hosts: role_frontend
   become: true
-  serial: 1
+  serial: "{{ frontend_deploy_batch_size | default(1) }}"
+  max_fail_percentage: 0
+  any_errors_fatal: true
   tasks:
     - name: Restart frontend container
       ansible.builtin.command: "docker restart {{ container_name }}"

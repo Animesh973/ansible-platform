@@ -30,10 +30,16 @@
     - name: Flush pending base handlers before application rollout
       ansible.builtin.meta: flush_handlers
 
+    - name: Run pre-deployment AWS infrastructure validation
+      ansible.builtin.include_role:
+        name: aws_integration
+        tasks_from: validate_infra.yml
+      tags: [preflight, validate]
+
 - name: Phase 2 — Deploy Veridox backend service (rolling, stop on failure)
   hosts: role_backend
   gather_facts: true
-  serial: 1
+  serial: "{{ backend_deploy_batch_size | default(1) }}"
   max_fail_percentage: 0
   any_errors_fatal: true
   tags: [backend]
@@ -43,11 +49,12 @@
     - name: Flush pending backend handlers
       ansible.builtin.meta: flush_handlers
 
-- name: Phase 3 — Deploy Veridox frontend service (rolling)
+- name: Phase 3 — Deploy Veridox frontend service (rolling, stop on failure)
   hosts: role_frontend
   gather_facts: true
-  serial: 1
+  serial: "{{ frontend_deploy_batch_size | default(1) }}"
   max_fail_percentage: 0
+  any_errors_fatal: true
   tags: [frontend]
   roles:
     - role: frontend

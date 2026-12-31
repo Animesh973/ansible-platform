@@ -6,49 +6,192 @@
       - docker_app_image | length > 0
     fail_msg: "docker_app_name and docker_app_image must be provided."
 
-- name: Authenticate Docker with Amazon ECR
-  ansible.builtin.shell: |
-    set -euo pipefail
-    aws ecr get-login-password --region "{{ aws_region }}" | \
-      docker login --username AWS --password-stdin "{{ ecr_registry }}"
-  args:
-    executable: /bin/bash
-  when: ecr_registry | length > 0
-  changed_when: false
-  no_log: true
+- name: Ensure release state directory exists
+  ansible.builtin.file:
+    path: "{{ docker_app_state_dir }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0750"
 
-- name: Pull latest application image from ECR
-  community.docker.docker_image:
-    name: "{{ docker_app_image }}"
-    source: pull
-    force_source: true
-
-- name: Deploy and start application container
-  community.docker.docker_container:
+- name: Inspect currently running container (if any)
+  community.docker.docker_container_info:
     name: "{{ docker_app_name }}"
-    image: "{{ docker_app_image }}"
-    state: started
-    restart_policy: "{{ docker_app_restart_policy }}"
-    memory: "{{ docker_app_memory }}"
-    memory_reservation: "{{ docker_app_memory_reservation }}"
-    cpus: "{{ docker_app_cpus }}"
-    pids_limit: "{{ docker_app_pids_limit }}"
-    security_opts: "{{ docker_app_security_opts }}"
-    recreate: true
-    published_ports: "{{ docker_app_ports }}"
-    env: "{{ docker_app_env }}"
-    volumes: "{{ docker_app_volumes }}"
-    networks: "{{ docker_app_networks }}"
-    log_driver: "{{ 'awslogs' if (docker_app_log_group | length > 0) else 'json-file' }}"
-    log_options: "{{ {'awslogs-region': aws_region, 'awslogs-group': docker_app_log_group, 'awslogs-stream': docker_app_instance_id ~ '-container', 'awslogs-create-group': 'true'} if (docker_app_log_group | length > 0) else omit }}"
-  no_log: true
+  register: existing_container
 
-- name: Wait for container health endpoint to return HTTP 200
-  ansible.builtin.uri:
-    url: "{{ docker_app_health_url }}"
-    status_code: 200
-  register: docker_app_health
-  retries: "{{ docker_app_health_retries }}"
-  delay: "{{ docker_app_health_delay }}"
-  until: docker_app_health.status == 200
-  when: docker_app_health_url | length > 0
+- name: Record current container metadata for rollback and version tracking
+  ansible.builtin.set_fact:
+    deploy_timestamp_utc: "{{ ((ansible_facts | default({})).get('date_time', {}) | default({})).get('iso8601', 'unknown') }}"
+    has_previous_container: >-
+      {{ (existing_container.exists | default(false))
+         and ((existing_container.container | default({}, true)).get('State', {}) | default({}, true)).get('Running', false) }}
+    previous_image_id: "{{ (existing_container.container | default({}, true)).get('Image', '') }}"
+    previous_image_ref: "{{ ((existing_container.container | default({}, true)).get('Config', {}) | default({}, true)).get('Image', '') }}"
+    container_deploy_started: false
+
+- name: Preserve previous working image locally before overwrite
+  ansible.builtin.command: "docker tag {{ previous_image_id }} {{ docker_app_previous_tag }}"
+  when:
+    - has_previous_container | bool
+    - previous_image_id | length > 0
+    - docker_app_pull_image | bool
+    - not ansible_check_mode
+  changed_when: true
+
+- name: Mark previous image backup ready
+  ansible.builtin.set_fact:
+    previous_image_backed_up: "{{ (has_previous_container | bool) and (previous_image_id | length > 0) }}"
+
+- name: Deploy container with failure detection and automatic rollback
+  block:
+    - name: Authenticate Docker with Amazon ECR
+      ansible.builtin.shell: |
+        set -euo pipefail
+        aws ecr get-login-password --region "{{ aws_region }}" | \
+          docker login --username AWS --password-stdin "{{ ecr_registry }}"
+      args:
+        executable: /bin/bash
+      when:
+        - ecr_registry | length > 0
+        - docker_app_pull_image | bool
+      changed_when: false
+      no_log: true
+
+    - name: Pull target application image from ECR
+      community.docker.docker_image:
+        name: "{{ docker_app_image }}"
+        source: pull
+        force_source: true
+      when: docker_app_pull_image | bool
+
+    - name: Mark container replacement as started
+      ansible.builtin.set_fact:
+        container_deploy_started: true
+
+    - name: Deploy and start application container
+      community.docker.docker_container:
+        name: "{{ docker_app_name }}"
+        image: "{{ docker_app_image }}"
+        state: started
+        restart_policy: "{{ docker_app_restart_policy }}"
+        memory: "{{ docker_app_memory }}"
+        memory_reservation: "{{ docker_app_memory_reservation }}"
+        cpus: "{{ docker_app_cpus }}"
+        pids_limit: "{{ docker_app_pids_limit }}"
+        security_opts: "{{ docker_app_security_opts }}"
+        recreate: true
+        published_ports: "{{ docker_app_ports }}"
+        env: "{{ docker_app_env }}"
+        volumes: "{{ docker_app_volumes }}"
+        networks: "{{ docker_app_networks }}"
+        log_driver: "{{ 'awslogs' if (docker_app_log_group | length > 0) else 'json-file' }}"
+        log_options: "{{ {'awslogs-region': aws_region, 'awslogs-group': docker_app_log_group, 'awslogs-stream': docker_app_instance_id ~ '-container', 'awslogs-create-group': 'true'} if (docker_app_log_group | length > 0) else omit }}"
+      no_log: true
+
+    - name: Wait for container health endpoint to return HTTP 200
+      ansible.builtin.uri:
+        url: "{{ docker_app_health_url }}"
+        status_code: 200
+      register: docker_app_health
+      retries: "{{ docker_app_health_retries }}"
+      delay: "{{ docker_app_health_delay }}"
+      until: docker_app_health.status == 200
+      when:
+        - docker_app_health_url | length > 0
+        - not ansible_check_mode
+
+    - name: Write current release metadata (non-secret)
+      ansible.builtin.copy:
+        dest: "{{ docker_app_state_dir }}/release_state.json"
+        owner: root
+        group: root
+        mode: "0644"
+        content: |
+          {{ {
+            'service': docker_app_name,
+            'status': 'SUCCESS',
+            'current_image': docker_app_image,
+            'version_tag': docker_app_version_tag,
+            'previous_image': previous_image_ref,
+            'previous_image_id': previous_image_id,
+            'previous_backup_tag': docker_app_previous_tag if (previous_image_backed_up | bool) else '',
+            'updated_utc': deploy_timestamp_utc
+          } | to_nice_json }}
+      when: not ansible_check_mode
+
+    - name: Append successful deployment to release history
+      ansible.builtin.lineinfile:
+        path: "{{ docker_app_state_dir }}/releases.log"
+        create: true
+        owner: root
+        group: root
+        mode: "0644"
+        line: "{{ deploy_timestamp_utc }} | SUCCESS | tag={{ docker_app_version_tag }} | image={{ docker_app_image }} | previous={{ previous_image_ref | default('none', true) }}"
+      when: not ansible_check_mode
+
+  rescue:
+    - name: Determine whether container rollback should run
+      ansible.builtin.set_fact:
+        should_rollback_container: >-
+          {{ (docker_app_enable_rollback | bool)
+             and (previous_image_backed_up | default(false) | bool)
+             and (container_deploy_started | default(false) | bool)
+             and (not ansible_check_mode) }}
+
+    - name: Roll back container to preserved previous working image
+      community.docker.docker_container:
+        name: "{{ docker_app_name }}"
+        image: "{{ docker_app_previous_tag }}"
+        state: started
+        restart_policy: "{{ docker_app_restart_policy }}"
+        memory: "{{ docker_app_memory }}"
+        memory_reservation: "{{ docker_app_memory_reservation }}"
+        cpus: "{{ docker_app_cpus }}"
+        pids_limit: "{{ docker_app_pids_limit }}"
+        security_opts: "{{ docker_app_security_opts }}"
+        recreate: true
+        published_ports: "{{ docker_app_ports }}"
+        env: "{{ docker_app_env }}"
+        volumes: "{{ docker_app_volumes }}"
+        networks: "{{ docker_app_networks }}"
+        log_driver: "{{ 'awslogs' if (docker_app_log_group | length > 0) else 'json-file' }}"
+        log_options: "{{ {'awslogs-region': aws_region, 'awslogs-group': docker_app_log_group, 'awslogs-stream': docker_app_instance_id ~ '-container', 'awslogs-create-group': 'true'} if (docker_app_log_group | length > 0) else omit }}"
+      when: should_rollback_container | bool
+      no_log: true
+
+    - name: Verify rolled-back container returns HTTP 200
+      ansible.builtin.uri:
+        url: "{{ docker_app_health_url }}"
+        status_code: 200
+      retries: "{{ docker_app_health_retries }}"
+      delay: "{{ docker_app_health_delay }}"
+      register: rollback_health
+      until: rollback_health.status == 200
+      when:
+        - should_rollback_container | bool
+        - docker_app_health_url | length > 0
+
+    - name: Record failure or rollback status in release history
+      ansible.builtin.lineinfile:
+        path: "{{ docker_app_state_dir }}/releases.log"
+        create: true
+        owner: root
+        group: root
+        mode: "0644"
+        line: >-
+          {{ deploy_timestamp_utc }} |
+          {{ 'ROLLED_BACK' if (should_rollback_container | bool) else ('FAILED_PRE_DEPLOY' if not (container_deploy_started | default(false) | bool) else 'FAILED_NO_PREVIOUS') }} |
+          failed_tag={{ docker_app_version_tag }} | failed_image={{ docker_app_image }} | restored={{ previous_image_ref | default('none', true) }}
+      when: not ansible_check_mode
+
+    - name: Fail play to halt rolling deployment across remaining EC2 instances
+      ansible.builtin.fail:
+        msg: >-
+          Deployment of {{ docker_app_image }} failed on {{ inventory_hostname }}.
+          {% if should_rollback_container | bool -%}
+          Automatic rollback to {{ docker_app_previous_tag }} ({{ previous_image_ref }}) completed and passed health check.
+          {%- elif not (container_deploy_started | default(false) | bool) -%}
+          Failure occurred before container replacement; existing container was left untouched.
+          {%- else -%}
+          No preserved previous working image was available for rollback.
+          {%- endif %}
