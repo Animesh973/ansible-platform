@@ -38,13 +38,25 @@
     mode: "0750"
 
 - name: Load backend application parameters from AWS SSM Parameter Store
-  ansible.builtin.command: >-
-    aws ssm get-parameters-by-path
-    --region "{{ aws_region }}"
-    --path "/veridox/{{ env_name }}/application"
-    --with-decryption
-    --query "Parameters[].{Name:Name,Value:Value}"
-    --output json
+  ansible.builtin.command:
+    argv: >-
+      {{ ['aws', 'ssm', 'get-parameters', '--region', aws_region, '--with-decryption',
+          '--query', 'Parameters[].{Name:Name,Value:Value}', '--output', 'json', '--names']
+         + item }}
+  loop:
+    - - "/veridox/{{ env_name }}/application/app_frontend_url"
+      - "/veridox/{{ env_name }}/application/jwt_secret"
+      - "/veridox/{{ env_name }}/application/jwt_expiration"
+      - "/veridox/{{ env_name }}/application/groq_api_key"
+      - "/veridox/{{ env_name }}/application/groq_base_url"
+      - "/veridox/{{ env_name }}/application/groq_chat_model"
+      - "/veridox/{{ env_name }}/application/groq_analysis_model"
+      - "/veridox/{{ env_name }}/application/groq_temperature"
+    - - "/veridox/{{ env_name }}/application/google_client_id"
+      - "/veridox/{{ env_name }}/application/google_client_secret"
+      - "/veridox/{{ env_name }}/application/brevo_api_key"
+      - "/veridox/{{ env_name }}/application/email_sender"
+      - "/veridox/{{ env_name }}/application/email_sender_name"
   register: backend_ssm_raw
   changed_when: false
   failed_when: false
@@ -56,10 +68,16 @@
     backend_ssm_map: {}
   no_log: true
 
-- name: Populate backend SSM parameter map
+- name: Populate backend SSM parameter map from fetched batches
   ansible.builtin.set_fact:
     backend_ssm_map: "{{ backend_ssm_map | combine({ (item.Name | basename): item.Value }) }}"
-  loop: "{{ (backend_ssm_raw.stdout | default('[]', true) | from_json) if (backend_ssm_raw is defined and (backend_ssm_raw.rc | default(1)) == 0) else [] }}"
+  loop: >-
+    {{ (backend_ssm_raw.results | default([]))
+       | selectattr('rc', 'defined')
+       | selectattr('rc', 'equalto', 0)
+       | map(attribute='stdout')
+       | map('from_json')
+       | flatten }}
   no_log: true
 
 - name: Resolve effective backend environment values (Vault overrides SSM)
