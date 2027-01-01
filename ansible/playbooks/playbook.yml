@@ -27,6 +27,8 @@
   roles:
     - role: common
     - role: linux_hardening
+    - role: node_exporter
+      tags: [monitoring, node_exporter]
   post_tasks:
     - name: Flush pending base handlers before application rollout
       ansible.builtin.meta: flush_handlers

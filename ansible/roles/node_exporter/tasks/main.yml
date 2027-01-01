@@ -1,0 +1,119 @@
+---
+- name: Ensure node_exporter system group exists
+  ansible.builtin.group:
+    name: "{{ node_exporter_group }}"
+    system: true
+    state: present
+
+- name: Ensure node_exporter system user exists
+  ansible.builtin.user:
+    name: "{{ node_exporter_user }}"
+    group: "{{ node_exporter_group }}"
+    shell: /usr/sbin/nologin
+    system: true
+    create_home: false
+    state: present
+
+- name: Check installed node_exporter version
+  ansible.builtin.command: "{{ node_exporter_bin_path }} --version"
+  register: node_exporter_check
+  changed_when: false
+  failed_when: false
+
+- name: Download and install Prometheus Node Exporter
+  when:
+    - not ansible_check_mode
+    - node_exporter_check.rc != 0 or (node_exporter_version not in (node_exporter_check.stdout | default('')))
+  block:
+    - name: Download node_exporter tarball
+      ansible.builtin.get_url:
+        url: "{{ node_exporter_download_url }}"
+        dest: "/tmp/node_exporter-{{ node_exporter_version }}.tar.gz"
+        mode: "0644"
+
+    - name: Extract node_exporter tarball
+      ansible.builtin.unarchive:
+        src: "/tmp/node_exporter-{{ node_exporter_version }}.tar.gz"
+        dest: /tmp
+        remote_src: true
+
+    - name: Install node_exporter binary
+      ansible.builtin.copy:
+        src: "/tmp/node_exporter-{{ node_exporter_version }}.linux-{{ node_exporter_arch }}/node_exporter"
+        dest: "{{ node_exporter_bin_path }}"
+        owner: root
+        group: root
+        mode: "0755"
+        remote_src: true
+      notify: Restart node_exporter
+
+    - name: Clean up node_exporter temp files
+      ansible.builtin.file:
+        path: "{{ item }}"
+        state: absent
+      loop:
+        - "/tmp/node_exporter-{{ node_exporter_version }}.tar.gz"
+        - "/tmp/node_exporter-{{ node_exporter_version }}.linux-{{ node_exporter_arch }}"
+
+- name: Render node_exporter systemd unit
+  ansible.builtin.template:
+    src: node_exporter.service.j2
+    dest: /etc/systemd/system/node_exporter.service
+    owner: root
+    group: root
+    mode: "0644"
+  notify:
+    - Reload systemd daemon
+    - Restart node_exporter
+
+- name: Ensure node_exporter service is enabled and running
+  ansible.builtin.systemd:
+    name: node_exporter
+    enabled: true
+    state: started
+    daemon_reload: true
+  when: not ansible_check_mode
+
+- name: Check UFW status before adding node_exporter rule
+  ansible.builtin.command: ufw status
+  register: ne_ufw_status
+  changed_when: false
+  failed_when: false
+  when: not ansible_check_mode
+
+- name: Allow Prometheus scrape port 9100 from VPC CIDR when UFW is active
+  ansible.builtin.command: >-
+    ufw allow from {{ node_exporter_vpc_cidr }} to any port {{ node_exporter_port }} proto tcp comment 'Prometheus Node Exporter'
+  register: ne_ufw_rule
+  changed_when: "'Rule added' in ne_ufw_rule.stdout"
+  when:
+    - not ansible_check_mode
+    - "'Status: active' in (ne_ufw_status.stdout | default(''))"
+
+- name: Validate node_exporter /metrics endpoint with auto-recovery
+  when: not ansible_check_mode
+  block:
+    - name: Check node_exporter HTTP 200 on /metrics
+      ansible.builtin.uri:
+        url: "{{ node_exporter_health_url }}"
+        status_code: 200
+        return_content: true
+      register: ne_metrics
+      retries: 10
+      delay: 3
+      until: ne_metrics.status == 200 and 'node_cpu_seconds_total' in (ne_metrics.content | default(''))
+  rescue:
+    - name: Restart unhealthy node_exporter service
+      ansible.builtin.systemd:
+        name: node_exporter
+        state: restarted
+        enabled: true
+
+    - name: Re-verify node_exporter /metrics after restart
+      ansible.builtin.uri:
+        url: "{{ node_exporter_health_url }}"
+        status_code: 200
+      retries: 10
+      delay: 3
+      register: ne_metrics_retry
+      until: ne_metrics_retry.status == 200

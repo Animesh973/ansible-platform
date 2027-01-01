@@ -1,0 +1,11 @@
+---
+node_exporter_version: "1.8.2"
+node_exporter_user: node_exporter
+node_exporter_group: node_exporter
+node_exporter_port: 9100
+node_exporter_bin_path: /usr/local/bin/node_exporter
+node_exporter_arch: "{{ 'arm64' if ansible_facts['architecture'] == 'aarch64' else 'amd64' }}"
+node_exporter_download_url: >-
+  https://github.com/prometheus/node_exporter/releases/download/v{{ node_exporter_version }}/node_exporter-{{ node_exporter_version }}.linux-{{ node_exporter_arch }}.tar.gz
+node_exporter_health_url: "http://127.0.0.1:{{ node_exporter_port }}/metrics"
+node_exporter_vpc_cidr: "10.0.0.0/16"

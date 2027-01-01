@@ -64,11 +64,29 @@
       - "{{ grafana_dir }}/dashboards:/var/lib/grafana/dashboards:ro"
   no_log: true
 
-- name: Wait for Grafana API health endpoint
-  ansible.builtin.uri:
-    url: "{{ grafana_health_url }}"
-    status_code: 200
-  register: grafana_health
-  retries: 30
-  delay: 3
-  until: grafana_health.status == 200
+- name: Verify Grafana API health with automatic recovery
+  when: not ansible_check_mode
+  block:
+    - name: Wait for Grafana API health endpoint
+      ansible.builtin.uri:
+        url: "{{ grafana_health_url }}"
+        status_code: 200
+      register: grafana_health
+      retries: 30
+      delay: 3
+      until: grafana_health.status == 200
+  rescue:
+    - name: Restart unhealthy Grafana container
+      community.docker.docker_container:
+        name: grafana
+        state: started
+        restart: true
+
+    - name: Re-verify Grafana API health after restart
+      ansible.builtin.uri:
+        url: "{{ grafana_health_url }}"
+        status_code: 200
+      retries: 20
+      delay: 3
+      register: grafana_health_retry
+      until: grafana_health_retry.status == 200

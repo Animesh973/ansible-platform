@@ -1,6 +1,18 @@
 ---
+- name: Install and configure Prometheus Node Exporter on all EC2 nodes
+  hosts: all
+  gather_facts: true
+  tags: [monitoring, node_exporter]
+  roles:
+    - role: node_exporter
+
 - name: Configure Veridox Grafana monitoring (CloudWatch datasource)
   hosts: role_grafana
   gather_facts: true
+  tags: [monitoring, grafana]
   roles:
     - role: grafana
+
+- name: Validate monitoring endpoints and service health
+  tags: [monitoring, verify]
+  ansible.builtin.import_playbook: monitoring_health.yml

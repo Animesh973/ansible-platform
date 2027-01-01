@@ -1,0 +1,6 @@
+---
+galaxy_info:
+  role_name: node_exporter
+  description: Installs and manages Prometheus Node Exporter with systemd auto-recovery.
+  min_ansible_version: "2.15"
+dependencies: []
