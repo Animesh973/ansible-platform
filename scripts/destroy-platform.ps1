@@ -75,7 +75,7 @@ try {
         Write-Output "Terraform-managed $targetEnvironment resources have been destroyed."
     }
 
-    Write-Output "The Terraform state bucket, MongoDB Atlas, and manually managed SSM parameters were not deleted."
+    Write-Output "The Terraform state bucket, MongoDB Atlas, manually managed SSM parameters, and bastion-ssh-password secret were not deleted."
 }
 finally {
     if (Test-Path -LiteralPath $planDirectory) {

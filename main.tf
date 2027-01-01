@@ -125,10 +125,18 @@ module "patch_management" {
 resource "tls_private_key" "ansible" {
   algorithm = "ED25519"
 }
-resource "aws_secretsmanager_secret" "bastion_ssh" {
-  name                    = "${local.deployment_name}/bastion-ssh-password"
-  description             = "SSH password for ubuntu user managed manually in AWS Secrets Manager"
-  recovery_window_in_days = 0
+# Managed manually outside Terraform so terraform destroy never deletes your SSH password.
+# Create `${local.deployment_name}/bastion-ssh-password` (Plaintext) once per environment in AWS Secrets Manager.
+data "aws_secretsmanager_secret" "bastion_ssh" {
+  name = "${local.deployment_name}/bastion-ssh-password"
+}
+
+removed {
+  from = aws_secretsmanager_secret.bastion_ssh
+
+  lifecycle {
+    destroy = false
+  }
 }
 
 removed {
@@ -177,7 +185,7 @@ resource "aws_ssm_parameter" "ansible_ssh_private_key" {
 module "frontend_asg" {
   source               = "./modules/ec2-asg"
   key_pair_name        = aws_key_pair.ansible.key_name
-  ssh_secret_arn       = aws_secretsmanager_secret.bastion_ssh.arn
+  ssh_secret_arn       = data.aws_secretsmanager_secret.bastion_ssh.arn
   project_name         = local.deployment_name
   aws_region           = var.aws_region
   environment          = var.environment
@@ -214,7 +222,7 @@ module "backend_asg" {
   service            = "backend"
   backend_upstream   = ""
   key_pair_name      = aws_key_pair.ansible.key_name
-  ssh_secret_arn     = aws_secretsmanager_secret.bastion_ssh.arn
+  ssh_secret_arn     = data.aws_secretsmanager_secret.bastion_ssh.arn
   private_subnet_ids = module.vpc.private_subnet_ids
   ec2_sg_id          = module.security.backend_ec2_sg_id
 
@@ -354,7 +362,7 @@ module "bastion" {
   internal_alb_dns          = module.alb.internal_alb_dns_name
   grafana_private_ip        = module.monitoring.grafana_private_ip
   ansible_ssh_key_ssm_param = aws_ssm_parameter.ansible_ssh_private_key.name
-  bastion_ssh_secret_arn    = aws_secretsmanager_secret.bastion_ssh.arn
+  bastion_ssh_secret_arn    = data.aws_secretsmanager_secret.bastion_ssh.arn
   key_pair_name             = aws_key_pair.ansible.key_name
   instance_type             = "t3.micro"
 }
@@ -368,7 +376,7 @@ module "monitoring" {
   grafana_sg_id         = module.security.grafana_ec2_sg_id
   instance_profile_name = module.iam.monitoring_instance_profile_name
   key_pair_name         = aws_key_pair.ansible.key_name
-  ssh_secret_arn        = aws_secretsmanager_secret.bastion_ssh.arn
+  ssh_secret_arn        = data.aws_secretsmanager_secret.bastion_ssh.arn
 
   frontend_log_group     = aws_cloudwatch_log_group.frontend.name
   backend_log_group      = aws_cloudwatch_log_group.backend.name

@@ -234,5 +234,5 @@ output "grafana_ssm_port_forward_hint" {
 }
 output "bastion_ssh_secret_name" {
   description = "AWS Secrets Manager secret holding Bastion ubuntu SSH password"
-  value       = aws_secretsmanager_secret.bastion_ssh.name
+  value       = data.aws_secretsmanager_secret.bastion_ssh.name
 }
