@@ -7,4 +7,4 @@ health_retries: 24
 health_interval: 5
 docker_network_name: veridox-frontend
 cloudwatch_log_group: /veridox/dev/frontend
-backend_upstream: "{{ lookup('env', 'BACKEND_UPSTREAM') | default('internal-veridox-dev-internal-alb-228712623.ap-southeast-2.elb.amazonaws.com:8081', true) }}"
+backend_upstream: "{{ lookup('env', 'BACKEND_UPSTREAM') | default('internal-veridox-dev-internal-alb-1911457442.ap-southeast-2.elb.amazonaws.com:8081', true) }}"
