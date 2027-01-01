@@ -38,6 +38,20 @@
         name: aws_integration
         tasks_from: validate_infra.yml
       tags: [preflight, validate]
+    
+    - name: Enforce Linux hardening compliance before application rollout
+      veridox_hardening_audit:
+        min_score: 90
+        fail_on_non_compliant: true
+      register: audit_result
+      when: not ansible_check_mode
+      tags: [security, audit, preflight]
+
+    - name: Display compliance scorecard
+      ansible.builtin.debug:
+        msg: "Score={{ audit_result.score_percent }}% ({{ audit_result.passed_count }}/{{ audit_result.total_checks }}) | Failed={{ audit_result.failed_checks }}"
+      when: not ansible_check_mode
+      tags: [security, audit, preflight]
 
 - name: Phase 2 — Deploy Veridox backend service (rolling, stop on failure)
   hosts: role_backend

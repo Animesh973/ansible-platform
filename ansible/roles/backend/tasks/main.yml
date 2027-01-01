@@ -80,7 +80,36 @@
        | flatten }}
   no_log: true
 
-- name: Resolve effective backend environment values (Vault overrides SSM)
+- name: Load backend application secrets from AWS Secrets Manager
+  ansible.builtin.command:
+    argv:
+      - aws
+      - secretsmanager
+      - get-secret-value
+      - --region
+      - "{{ aws_region }}"
+      - --secret-id
+      - "{{ project_name }}/app-secrets"
+      - --query
+      - SecretString
+      - --output
+      - text
+  register: backend_sm_raw
+  changed_when: false
+  failed_when: false
+  no_log: true
+  when: not ansible_check_mode
+
+- name: Merge AWS Secrets Manager values over SSM parameter map
+  ansible.builtin.set_fact:
+    backend_ssm_map: "{{ backend_ssm_map | combine(backend_sm_raw.stdout | from_json) }}"
+  when:
+    - backend_sm_raw is defined
+    - (backend_sm_raw.rc | default(1)) == 0
+    - (backend_sm_raw.stdout | default('') | trim).startswith('{')
+  no_log: true
+
+- name: Resolve effective backend environment values (Vault > Secrets Manager > SSM)
   ansible.builtin.set_fact:
     effective_app_frontend_url: "{{ app_frontend_url if (app_frontend_url | length > 0) else (backend_ssm_map.get('app_frontend_url', '')) }}"
     effective_jwt_secret: "{{ jwt_secret if (jwt_secret | length > 0) else (backend_ssm_map.get('jwt_secret', '')) }}"
@@ -102,7 +131,7 @@
     that:
       - effective_jwt_secret | length > 0
       - effective_groq_api_key | length > 0
-    fail_msg: "Required backend secrets (JWT_SECRET, GROQ_API_KEY) are empty in both Vault and AWS SSM (/veridox/{{ env_name }}/application/*)."
+    fail_msg: "Required backend secrets (JWT_SECRET, GROQ_API_KEY) are empty in Vault, AWS Secrets Manager ({{ project_name }}/app-secrets), and AWS SSM (/veridox/{{ env_name }}/application/*)."
   when: not ansible_check_mode
 
 - name: Build backend container environment dictionary
@@ -165,6 +194,7 @@
     docker_app_image: "{{ ecr_repository_url }}:backend-{{ image_tag }}"
     docker_app_state_dir: "/opt/veridox/{{ service_name }}"
     docker_app_version_tag: "{{ image_tag }}"
+    docker_app_user: "1001:1001"
     ecr_registry: "{{ ecr_repository_url.split('/')[0] if '/' in ecr_repository_url else '' }}"
     docker_app_ports:
       - "{{ service_port }}:8081"

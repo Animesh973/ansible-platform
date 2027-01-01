@@ -96,6 +96,7 @@
         recreate: true
         published_ports: "{{ docker_app_ports }}"
         env: "{{ docker_app_env }}"
+        user: "{{ docker_app_user | default(omit, true) }}"
         volumes: "{{ docker_app_volumes }}"
         networks: "{{ docker_app_networks }}"
         log_driver: "{{ 'awslogs' if (docker_app_log_group | length > 0) else 'json-file' }}"
@@ -166,6 +167,7 @@
         recreate: true
         published_ports: "{{ docker_app_ports }}"
         env: "{{ previous_container_env if ((previous_container_env | default({})) | length > 0) else docker_app_env }}"
+        user: "{{ docker_app_user | default(omit, true) }}"
         volumes: "{{ docker_app_volumes }}"
         networks: "{{ docker_app_networks }}"
         log_driver: "{{ 'awslogs' if (docker_app_log_group | length > 0) else 'json-file' }}"

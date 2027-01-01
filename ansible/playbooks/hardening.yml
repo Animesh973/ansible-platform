@@ -12,7 +12,7 @@
     - name: Run custom Linux hardening compliance audit
       veridox_hardening_audit:
         min_score: 90
-        fail_on_non_compliant: false
+        fail_on_non_compliant: true
       register: audit_result
 
     - name: Print compliance scorecard
