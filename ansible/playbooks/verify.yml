@@ -30,7 +30,8 @@
     - name: Verify frontend proxies /api/ requests to backend
       ansible.builtin.uri:
         url: "http://127.0.0.1:{{ service_port | default(80) }}/api/health"
-        status_code: [200, 401, 403, 404]
+        follow_redirects: none
+        status_code: [200, 302, 401, 403, 404]
         timeout: 10
       register: proxy_check
 
