@@ -68,9 +68,10 @@
     docker_app_image: "{{ ecr_repository_url }}:frontend-{{ image_tag }}"
     docker_app_state_dir: "/opt/veridox/{{ service_name }}"
     docker_app_version_tag: "{{ image_tag }}"
+    docker_app_user: "101:101"
     ecr_registry: "{{ ecr_repository_url.split('/')[0] if '/' in ecr_repository_url else '' }}"
     docker_app_ports:
-      - "{{ service_port }}:80"
+      - "{{ service_port }}:8080"
     docker_app_env:
       BACKEND_UPSTREAM: "{{ backend_upstream }}"
     docker_app_networks:

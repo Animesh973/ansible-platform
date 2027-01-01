@@ -351,7 +351,7 @@ else
     --name veridox-frontend \
     --restart unless-stopped \
     --network veridox-frontend \
-    --publish 80:80 \
+    --publish 80:8080 \
     "$${LOG_ARGS[@]}" \
     --env "BACKEND_UPSTREAM=$${BACKEND_UPSTREAM}" \
     "$${IMAGE}"

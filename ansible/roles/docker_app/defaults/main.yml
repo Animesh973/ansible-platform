@@ -24,3 +24,4 @@ docker_app_previous_tag: "{{ docker_app_name }}:previous"
 docker_app_version_tag: "{{ image_tag | default('unknown') }}"
 docker_app_enable_rollback: true
 docker_app_pull_image: true
+docker_app_user: ""

@@ -3,6 +3,7 @@ services:
   backend:
     container_name: {{ container_name }}
     image: {{ ecr_repository_url }}:backend-{{ image_tag }}
+    user: "1001:1001"
     restart: unless-stopped
     ports:
       - "{{ service_port }}:8081"

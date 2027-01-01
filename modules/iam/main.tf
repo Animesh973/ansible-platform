@@ -101,6 +101,14 @@ resource "aws_iam_role_policy" "backend_application_parameters" {
         Resource = "arn:aws:ssm:${data.aws_region.current.region}:${data.aws_caller_identity.current.account_id}:parameter/veridox/${var.environment}/application/*"
       },
       {
+        Sid    = "ReadBackendAppSecrets"
+        Effect = "Allow"
+        Action = [
+          "secretsmanager:GetSecretValue"
+        ]
+        Resource = "arn:aws:secretsmanager:${data.aws_region.current.region}:${data.aws_caller_identity.current.account_id}:secret:${var.project_name}/app-secrets-*"
+      },
+      {
         Effect   = "Allow"
         Action   = ["kms:Decrypt"]
         Resource = "*"
