@@ -14,9 +14,23 @@
       ["Role"]
     ],
     "metrics_collected": {
+      "cpu": {
+        "measurement": [
+          "cpu_usage_idle",
+          "cpu_usage_iowait",
+          "cpu_usage_system",
+          "cpu_usage_user"
+        ],
+        "totalcpu": true
+      },
       "mem": {
         "measurement": [
           "mem_used_percent"
+        ]
+      },
+      "swap": {
+        "measurement": [
+          "swap_used_percent"
         ]
       },
       "disk": {
@@ -44,6 +58,18 @@
             "file_path": "/var/log/veridox-{{ service_name }}-bootstrap.log",
             "log_group_name": "{{ cloudwatch_log_group }}",
             "log_stream_name": "{instance_id}-bootstrap",
+            "retention_in_days": {{ cloudwatch_log_retention_days | default(14) }}
+          },
+          {
+            "file_path": "/var/log/veridox/*.log",
+            "log_group_name": "{{ cloudwatch_log_group }}",
+            "log_stream_name": "{instance_id}-app",
+            "retention_in_days": {{ cloudwatch_log_retention_days | default(14) }}
+          },
+          {
+            "file_path": "/var/log/syslog",
+            "log_group_name": "{{ cloudwatch_log_group }}",
+            "log_stream_name": "{instance_id}-syslog",
             "retention_in_days": {{ cloudwatch_log_retention_days | default(14) }}
           }
         ]

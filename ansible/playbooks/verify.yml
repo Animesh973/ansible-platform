@@ -52,3 +52,17 @@
     - name: Report Grafana status
       ansible.builtin.debug:
         msg: "Grafana {{ inventory_hostname }} is HEALTHY (HTTP {{ grafana_check.status }})"
+
+- name: Verify Prometheus Node Exporter endpoints
+  hosts: all
+  gather_facts: false
+  tasks:
+    - name: Check node_exporter /metrics
+      ansible.builtin.uri:
+        url: "{{ node_exporter_health_url | default('http://127.0.0.1:9100/metrics') }}"
+        status_code: 200
+      register: ne_verify
+
+    - name: Report node_exporter status
+      ansible.builtin.debug:
+        msg: "Node Exporter {{ inventory_hostname }} is HEALTHY (HTTP {{ ne_verify.status }})"
